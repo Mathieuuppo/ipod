@@ -1,7 +1,7 @@
 // Assemblage : chargement, boucle de jeu, caméra, interface et déroulement d'une partie.
 import * as THREE from 'three';
 import { Sim, F, KEEPER, attackDir, clamp, dist } from './sim.js';
-import { bakeMaterials } from './textures.js';
+import { bakeMaterials, noiseTexture, quadMat, fullscreen, NOISE } from './textures.js';
 import { installShadows, Sun } from './shadows.js';
 import { buildSky, buildWorld, SUN, SUN_COLOR, sunGLSL, T } from './world.js';
 import { buildStadium } from './stadium.js';
@@ -13,25 +13,38 @@ import { Sound } from './audio.js';
 const $ = (id) => document.getElementById(id), store = { get(k) { try { return localStorage.getItem('hautvol.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('hautvol.' + k, v); } catch { /* stockage indisponible */ } } };
 const stage = $('stage'), touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1, sound = new Sound();
 const ICON = { pass: 'M3 17c4-9 9-11 16-10M14 3l6 4-5 5', shoot: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12', change: 'M4 9h13l-4-5M20 15H7l4 5', cut: 'M7 21v-7l-3-4 2-1 3 3V4l2-1 1 7 1-8 2 1v8l2-6 2 1-1 11-3 5', charge: 'M3 12h11M10 6l6 6-6 6M20 4v16', short: 'M4 15c4-5 8-6 12-5M12 6l5 4-5 4', long: 'M2 18C7 5 16 4 21 11M21 4v7h-7' };
-let q = +(store.get('q') ?? (touch ? 1 : 2)); if (!(q >= 0 && q <= 2)) q = 1;
+let q = 1, auto = true;              // 0 Bas, 1 Moyen, 2 Élevé ; choisi par mesure tant que le joueur n'impose rien
 
 let renderer, scene, camera, post, world, stadium, pilots, ball, wind, sun, input, sim, mode = 'load', paused = false, forced = false, scale = 1, W = 1, H = 1, baseDpr = 1;
 const step = async (pc, msg) => { $('bar').firstElementChild.style.width = pc + '%'; $('loadT').textContent = msg; await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); }); };
 
 async function boot() {
-  installShadows(q, sunGLSL); layout(); await step(12, 'Mise en place du rendu');
+  layout(); await step(12, 'Mise en place du rendu');
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('Le téléphone a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
+  { const m = store.get('qm'); auto = !(m >= 0 && m <= 2 && m !== null && m !== ''); q = auto ? guess() : +m; } installShadows(q, sunGLSL); noiseTexture();
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, 'Taille du bois et de la pierre'); const tex = bakeMaterials(renderer, q ? 1 : 0.5);
-  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 0.74;
-  sun = new Sun(scene, SUN, SUN_COLOR, 5.2, q); scene.add(new THREE.HemisphereLight(0x8fb4e0, 0x7f8a3a, 0.75));
+  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 0.92;
+  sun = new Sun(scene, SUN, SUN_COLOR, 5.2, q); scene.add(new THREE.HemisphereLight(0x8fb4e0, 0x7a7a4a, 0.85));
   await step(52, 'La forêt pousse'); world = buildWorld(renderer, scene, tex, q); await step(70, 'Montage des tribunes'); try { await Promise.race([Promise.all([document.fonts.load('800 40px "Barlow Condensed"', '0123456789'), document.fonts.load('600 20px "Barlow Condensed"')]), new Promise((r) => setTimeout(r, 1500))]); } catch { /* police de secours */ }
   stadium = buildStadium(renderer, scene, tex, q); await step(84, 'Les voltigeurs s’échauffent'); pilots = buildPilots(scene, tex); ball = buildBall(scene); wind = buildWind(scene); post = new Post(renderer, q ? 4 : 2);
-  sim = new Sim({ human: false }); setQuality(q); bindUI(); layout(); await step(94, 'Derniers réglages'); renderer.compile(scene, camera); mode = 'menu'; frame(performance.now()); await step(100, ''); window.HV_READY = true; $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 750); $('menu').hidden = false;
+  sim = new Sim({ human: false }); setQuality(q); bindUI(); layout(); reflections(); await step(94, 'Derniers réglages'); renderer.compile(scene, camera); mode = 'menu'; frame(performance.now()); await step(100, ''); window.HV_READY = true; $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 750); $('menu').hidden = false;
+}
+
+// mesure éclair de la carte graphique : un calcul lourd sur 1 million de pixels, chronométré au premier lancement
+function guess() {
+  const a = store.get('qa'); if (a !== null && +a >= 0 && +a <= 2) return +a;
+  const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), px = new Uint8Array(4), m = quadMat(`precision highp float; in vec2 vUv; out vec4 o; ${NOISE} void main(){ float s=0.; for(int i=0;i<10;i++) s+=fb(vUv+float(i)*.1,vec2(8.),6); o=vec4(s*.1); }`); let best = 1e9;
+  for (let i = 0; i < 4 && best > 0; i++) { const t = performance.now(); fullscreen(renderer, rt, m); renderer.readRenderTargetPixels(rt, 0, 0, 1, 1, px); const d = performance.now() - t; if (i || d > 250) best = Math.min(best, d); if (d > 250) break; } rt.dispose(); m.dispose();
+  const r = best < 9 ? 2 : best < 45 ? 1 : 0, mem = navigator.deviceMemory || 8; return mem <= 3 ? 0 : mem <= 4 ? Math.min(r, 1) : r;
+}
+function reflections() {            // le stade et la forêt vus depuis le centre du terrain, pour les reflets des engins
+  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), c = new THREE.CubeCamera(0.5, 2600, rt); c.position.set(0, 14, 0); camera.position.set(0, 14, 0); camera.updateMatrixWorld(); sun.update(camera, 0); stadium.crowd.view(new THREE.Vector3(0, 900, 0));
+  c.update(renderer, scene); const p = new THREE.PMREMGenerator(renderer); pilots.mat.envMap = p.fromCubemap(rt.texture).texture; pilots.mat.needsUpdate = true; p.dispose(); rt.dispose();
 }
 
 function setQuality(n) {
-  q = n; store.set('q', n); baseDpr = Math.min(window.devicePixelRatio || 1, [1.25, 1.75, 2][n]); scale = 1; if (post) { post.useAO = n > 0; } if (post) post.volOn = n > 1; sun.setNear(n > 0); weak = 0; stadium.crowd.mesh.count = Math.min(stadium.crowd.count, [1100, 2300, 4200][n]);
-  document.querySelectorAll('#qual button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.q === n))); resize();
+  q = n; store.set(auto ? 'qa' : 'qm', n); if (auto) store.set('qm', ''); baseDpr = Math.min(window.devicePixelRatio || 1, [1.2, 1.6, 2][n]); gov.drop = gov.good = 0; gov.half = false; gov.wait = 2; scale = 1; if (post) { post.useAO = post.volOn = n > 1; post.bk = n ? 2 : 4; post.sharp = n ? 1 : 0; post.rays = n > 0; } world.blades.geometry.instanceCount = Math.min(world.blades.geometry.userData.n, [2600, 9000, 20000][n]); sun.setNear(n > 0); weak = 0; stadium.crowd.setLevel(n);
+  document.querySelectorAll('#qual button').forEach((b) => b.setAttribute('aria-pressed', String(auto ? b.dataset.q === '-1' : +b.dataset.q === n))); $('qual').firstElementChild.textContent = auto ? `Auto : ${['bas', 'moyen', 'élevé'][n]}` : 'Auto'; resize();
 }
 function layout() {                 // portrait : invitation ; écran verrouillé : la scène pivote d'un quart de tour
   const portrait = innerHeight > innerWidth * 1.02, narrow = portrait && (touch || innerWidth < 620); if (!portrait) forced = false;
@@ -51,7 +64,7 @@ function bindUI() {
   const on = (id, f) => $(id).addEventListener('click', () => { sound.unlock(); sound.play('tap'); f(); });
   on('play', () => { full(); store.get('trained') ? startIntro() : startTraining(); }); on('train', () => { full(); startTraining(); }); on('pause', () => pause('')); on('resume', resume); on('quit', toMenu); on('home', toMenu); on('again', startMatch);
   on('skip', () => { if (mode === 'train') { store.set('trained', 1); startIntro(); } else if (mode === 'intro') startMatch(); }); const mute = () => { sound.mute(!sound.muted); for (const i of ['mute', 'mute2']) $(i).textContent = sound.muted ? 'Son coupé' : 'Son activé'; }; on('mute', mute); on('mute2', mute);
-  $('qual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setQuality(+b.dataset.q); }); $('force').addEventListener('click', () => { forced = true; layout(); });
+  $('qual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; auto = b.dataset.q === '-1'; setQuality(auto ? guess() : +b.dataset.q); }); $('force').addEventListener('click', () => { forced = true; layout(); });
   stage.addEventListener('pointerup', (e) => { if (mode === 'intro' && !paused && !e.target.closest('[data-ui]') && introT > 0.4) startMatch(); });
   addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250)); visualViewport?.addEventListener('resize', layout); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(''); sound.hush(true); } else if (!paused) sound.hush(false); });
 }
@@ -143,9 +156,9 @@ function hud(dt, target, target2) {
 }
 
 // ---------- Boucle ----------
-let last = 0, acc = 0, slow = 0, fast = 0, weak = 0, frames = 0; const DT = 1 / 60;
+let last = 0, acc = 0, weak = 0, frames = 0, odd = 0; const DT = 1 / 60, gov = { t: 0, n: 0, base: 0, drop: 0, good: 0, wait: 3, cap: false, half: false };
 function frame(now) {
-  requestAnimationFrame(frame); if (mode === 'load') return; const raw = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if ($('turn').style.display === 'flex') return; const run = !paused, dt = run ? raw : 0; if (!run && frames++ % 6) return;
+  requestAnimationFrame(frame); if (mode === 'load') return; if (gov.half && (odd ^= 1)) return; const raw = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if ($('turn').style.display === 'flex') return; const run = !paused, dt = run ? raw : 0; if (!run && frames++ % 6) return;
   tick(dt); adapt(raw);
 }
 function tick(dt) {
@@ -157,15 +170,22 @@ function tick(dt) {
 function draw(k, dt) {
   const me = sim.me, human = mode === 'match' || mode === 'train', has = human && sim.ball.owner === me && sim.phase === 'play'; let t1 = null, t2 = null; if (has) { if (me.slot === KEEPER) { const t = sim.keeperTargets(); t1 = t.short; t2 = t.long; } else t1 = sim.passTarget(); }
   pilots.update(sim, k, dt, t1, camera.position, sim.phase === 'goal' ? 7 : 0); ball.update(sim, k, dt, camera.position, pilots.trails, pilots.rigs); moveCamera(dt); pilots.trails.flush(camera.position); wind.update(sim, dt, sim.scoutMode); stadium.update(dt);
-  stadium.nets[1].material.uniforms.op.value = human && me.id === KEEPER ? 0.16 : 1; stadium.nets[0].material.uniforms.op.value = 1; if (world.blades) { world.blades.visible = camera.position.y < 13; world.blades.material.uniforms.uC.value.copy(camera.position); }
+  stadium.nets[1].material.uniforms.op.value = human && me.id === KEEPER ? 0.16 : 1; stadium.nets[0].material.uniforms.op.value = 1; { const u = world.blades.material.uniforms, k = 1 - clamp((camera.position.y - 9) / 12, 0, 1); world.blades.visible = k > 0.02; u.uH.value = k; camera.getWorldDirection(tmp); tmp.y = 0; u.uC.value.copy(camera.position).addScaledVector(tmp.normalize(), 13 + camera.position.y * 0.5); } stadium.crowd.view(camera.position);
   if (sim.queuedShot === undefined) sim.queuedShot = null; sound.flight(human ? me.speed : 9, human ? Math.max(0, -me.pitch) : 0); hud(dt, t1, t2);
-  sun.update(camera, T.value); if (world.blades) { const u = world.blades.material.uniforms, s = sun.far.shadow; u.sm.value = s.map?.texture ?? null; u.sM.value.copy(s.matrix); } renderer.info.reset(); world.water.userData.reflect(renderer, camera, q > 0); post.render(scene, camera, dt, human && !paused ? clamp((me.speed - 22) / 13, 0, 1) : 0, sun);
+  sun.update(camera, T.value); renderer.info.reset(); world.water.userData.reflect(renderer, camera, q > 0); post.render(scene, camera, dt, human && !paused ? clamp((me.speed - 22) / 13, 0, 1) : 0, sun);
 }
-function adapt(raw) {               // la définition s'ajuste pour tenir la cadence
-  if (document.hidden || paused || HV.fixed) return; if (raw > 0.024) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow - 0.4); }
-  if (slow > 40 && scale <= 0.62 && weak < 2) { slow = 0; if (++weak === 1) { post.volOn = false; post.useAO = false; } else sun.setNear(false); }
-  if (slow > 24 && scale > 0.5) { scale = Math.max(0.5, scale * 0.87); slow = 0; resize(); bound = performance.now(); } else if (fast > 420 && scale < 1 && performance.now() - bound > 15000) { scale = Math.min(1, scale * 1.1); fast = 0; resize(); }
+// Régulateur : vise 60 images/s en jouant sur la définition, puis sur le niveau ; en dernier recours, 30 images/s bien régulières.
+function adapt(raw) {
+  if (document.hidden || paused || HV.fixed || gov.half) return; gov.t += raw; gov.n++; if (gov.t < 0.8) return; const fps = gov.n / gov.t; gov.t = gov.n = 0; if (gov.wait > 0) { gov.wait--; return; }
+  if (fps < (gov.cap ? 26 : 53)) {
+    gov.good = 0; if (!gov.drop) gov.base = fps;
+    if (gov.drop >= 2 && !gov.cap && Math.abs(fps - 30) < 1.5 && fps < gov.base * 1.05) { gov.cap = true; gov.drop = 0; scale = 1; resize(); }     // écran bridé à 30 (économie d'énergie) : inutile de dégrader
+    else if (scale > 0.62) { scale = Math.max(0.6, scale * 0.86); gov.drop++; gov.wait = 1; resize(); }
+    else if (auto && q > 0) setQuality(q - 1);
+    else if (weak < 2) { gov.wait = 1; if (++weak === 1) post.volOn = post.useAO = false; else sun.setNear(false); }
+    else if (fps > 24 && fps < 44) { gov.half = true; odd = 0; }
+  } else if (++gov.good > 16 && scale < 1) { gov.good = 0; gov.drop = 0; scale = Math.min(1, scale * 1.1); gov.wait = 1; resize(); }
 }
 // accès pour les tests automatiques
-const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, setIntro(t) { introT = t; }, cam, scene: () => scene };
+const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, setIntro(t) { introT = t; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; } };
 boot();

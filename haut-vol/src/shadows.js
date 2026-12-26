@@ -1,14 +1,17 @@
 // Ombres : deux cascades (stade entier + zone proche très précise), pénombre variable (PCSS) et ombres de nuages.
 import * as THREE from 'three';
 
+export const SH = { map: { value: null }, mat: { value: new THREE.Matrix4() } };   // cascade large, relue par l'herbe et le public lointain
+
 export function installShadows(q, sunGLSL) {
   const C = THREE.ShaderChunk, taps = [5, 9, 16][q], search = [0, 5, 8][q];
   C.common += `
 #ifndef HV_CLOUD
 #define HV_CLOUD
-float hvH(vec2 p){ vec3 k=fract(vec3(p.xyx)*.1031); k+=dot(k,k.yzx+33.33); return fract((k.x+k.y)*k.z); }
-float hvN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hvH(i),hvH(i+vec2(1,0)),f.x),mix(hvH(i+vec2(0,1)),hvH(i+1.),f.x),f.y); }
-float cloudShade(vec3 w,float t){ vec3 S=${sunGLSL}; vec2 c=(w.xz-S.xz/S.y*w.y)/150.+t*vec2(.022,.013); float n=hvN(c)*.62+hvN(c*2.3+7.)*.28+hvN(c*5.1)*.1; return 1.-.5*smoothstep(.5,.7,n); }
+#define HV_SUN ${sunGLSL}
+uniform sampler2D hvNoise;
+// une texture de nuages qui défile, projetée dans l'axe du soleil
+float cloudShade(vec3 w,float t){ return 1.-.56*texture2D(hvNoise,(w.xz-HV_SUN.xz/HV_SUN.y*w.y)/520.+t*vec2(.0052,.0031)).r; }
 #endif
 `;
   C.shadowmap_pars_fragment += `
@@ -59,6 +62,7 @@ export class Sun {
   }
   setNear(on) { if (this.near) this.near.visible = on; }
   update(camera, t) {
+    SH.map.value = this.far.shadow.map?.texture ?? null; SH.mat.value.copy(this.far.shadow.matrix);
     this.far.shadow.intensity = t;                 // canal libre : transporte l'heure pour les ombres de nuages
     const near = this.near?.visible, every = near ? 3 : this.q ? 1 : 2; this.far.shadow.needsUpdate = this.n++ % every === 0; if (!near || (this.q === 1 && this.n % 2)) return;   // en Équilibré, la zone proche est redessinée une image sur deux
     const texel = 68 / this.near.shadow.mapSize.x, { c, f } = this; camera.getWorldDirection(f); f.y *= 0.5; c.copy(camera.position).addScaledVector(f, 24); c.y = Math.max(c.y * 0.6, 0);

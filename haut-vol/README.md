@@ -37,10 +37,15 @@ npm test                          # règles, passes, buts, courses, revanche (No
 node tests/tactile.cjs            # vrais gestes à plusieurs doigts (demande Playwright)
 ```
 
+## Qualité d'image
+
+Trois niveaux, Bas, Moyen et Élevé, choisis au premier lancement par une mesure de la carte graphique (bouton « Auto » du menu). En jeu, la définition baisse d'abord si la cadence passe sous 53 images/s, puis le niveau ; en dernier recours, l'affichage se cale sur 30 images/s régulières. Choisir un niveau à la main le verrouille, seule la définition s'ajuste encore. La densité du décor est fixée au lancement : recharge la page après avoir choisi un niveau plus élevé.
+
 ## Fichiers
 
 - `src/sim.js` : règles, vol, ballon, intelligence artificielle (sans affichage, donc testable seul)
 - `src/main.js` : chargement, caméra, interface, déroulement · `src/input.js` : multitouch · `src/audio.js` : sons synthétisés
 - `src/world.js` : ciel, plaine, forêt, ruisseau · `src/stadium.js` : tribunes, six tours, buts, public · `src/pilots.js` : ailes, voltigeurs, ballon, vent
 - `src/shadows.js` : deux cascades d'ombres (CSM), pénombre variable (PCSS), ombres de nuages
-- `src/textures.js` : matières calculées sur le GPU · `src/post.js` : occlusion, ombres de contact, lumière volumétrique, halo, rayons, netteté, étalonnage AgX · `src/geo.js` : constructeur de géométrie
+- `src/lut.js` : AgX et étalonnage cinéma dans une table 3D · `src/bake.js` : occlusion précalculée du stade · `src/crowd.js` : public détaillé de près, imposteurs au loin
+- `src/textures.js` : matières calculées sur le GPU · `src/post.js` : halo en demi-résolution, rayons, netteté ; en Élevé, occlusion écran, ombres de contact et lumière volumétrique · `src/geo.js` : constructeur de géométrie

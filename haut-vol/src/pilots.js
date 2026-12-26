@@ -32,7 +32,7 @@ function teamParts(team) {           // cinq pièces articulées, répétées po
 }
 
 export function buildPilots(scene, tex) {
-  const mat = pbr(null, { vertexRM: true, normalMap: tex.cloth.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), envMap: scene.environment, envMapIntensity: 1.55, key: 'pilot' });
+  const mat = pbr(null, { vertexRM: true, normalMap: tex.cloth.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), envMap: scene.environment, envMapIntensity: 1.35, gloss: 0.7, key: 'pilot' });
   const parts = [0, 1].map((t) => { const g = teamParts(t), o = {}; for (const n in g) { const m = new THREE.InstancedMesh(g[n], mat, n === 'arm' ? 10 : 5); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); o[n] = m; } return o; });
   const hi = new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#fff3c4', fog: false }), hu = { value: 0.05 }; hi.onBeforeCompile = (s) => { s.uniforms.th = hu; s.vertexShader = 'uniform float th;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=normalize(normal)*th;'); };
   const outline = {}; for (const n in parts[0]) { const m = new THREE.InstancedMesh(parts[0][n].geometry, hi, n === 'arm' ? 2 : 1); m.frustumCulled = false; m.visible = false; scene.add(m); outline[n] = m; }
@@ -46,7 +46,7 @@ export function buildPilots(scene, tex) {
   const jets = new THREE.InstancedMesh(jg, jm, 10); const pw = new THREE.InstancedBufferAttribute(new Float32Array(10), 1); jg.setAttribute('pw', pw); jets.frustumCulled = false; scene.add(jets);
   const trails = new Trails(scene, 21, 26), boost = new Float32Array(10), m4 = new THREE.Matrix4(), s4 = new THREE.Matrix4();
 
-  return { rigs, trails,
+  return { rigs, trails, mat,
     update(sim, k, dt, target, camPos, clear = 0) {
       for (const p of sim.players) {
         const r = rigs[p.id], P = parts[p.team], i = p.slot;

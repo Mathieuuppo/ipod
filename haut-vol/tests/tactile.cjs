@@ -8,7 +8,7 @@ const only = process.argv[2], port = 8100 + (process.pid % 800), shots = process
     browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const open = async (w, h, trained = true) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await ctx.newPage(); page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
-      await page.route(/fonts\.googleapis/, (r) => r.abort()); await page.addInitScript((t) => { Element.prototype.requestFullscreen = undefined; localStorage.setItem('hautvol.q', '0'); if (t) localStorage.setItem('hautvol.trained', '1'); }, trained);
+      await page.route(/fonts\.googleapis/, (r) => r.abort()); await page.addInitScript((t) => { Element.prototype.requestFullscreen = undefined; localStorage.setItem('hautvol.qm', '0'); if (t) localStorage.setItem('hautvol.trained', '1'); }, trained);
       await page.goto(`http://localhost:${port}/`); if (w > h) await page.waitForFunction(() => window.HV_READY, null, { timeout: 50000 });
       page.cdp = await ctx.newCDPSession(page); page.touch = (type, pts) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([id, x, y]) => ({ id, x, y })) });
       // le rendu logiciel est lent : on pilote l'horloge à la main, les événements tactiles restent réels
@@ -50,6 +50,12 @@ const only = process.argv[2], port = 8100 + (process.pid % 800), shots = process
         const p = await open(844, 390, false); await p.tap('#play'); assert.equal(await p.evaluate(() => HV.mode), 'train', 'proposé au premier lancement'); await p.manual(); await p.ticks(2);
         for (const [x, y] of [[200, 210], [100, 310], [200, 210], [100, 310]]) { await p.touch('touchStart', [[1, 150, 260]]); await p.touch('touchMove', [[1, x, y]]); await p.ticks(26); await p.touch('touchEnd', []); } assert.match(await p.textContent('#coach'), /^Passe/); await p.shot('entrainement');
         await p.tap('#a'); await p.ticks(110); assert.match(await p.textContent('#coach'), /^Tire/); assert.equal(await p.evaluate(() => HV.sim.control), 1, 'je contrôle le receveur'); await p.tap('#skip'); assert.equal(await p.evaluate(() => HV.mode), 'intro'); await p.tap('#skip'); assert.equal(await p.evaluate(() => HV.mode), 'match'); assert.deepEqual(p.errs, []);
+      },
+      async niveaux() {          // choix automatique de la qualité et résolution dynamique, avec des cadences simulées
+        const p = await open(667, 375); await p.shot('menu'); const fits = await p.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); assert.ok(fits, 'réglages dans l’écran'); assert.equal(await p.evaluate(() => HV.auto), false, 'choix du joueur gardé'); await p.tap('#qual button[data-q="-1"]'); assert.equal(await p.evaluate(() => HV.auto), true); await p.manual();
+        const run = (start, fps, sec) => p.evaluate(([a, f, t]) => { HV.fixed = false; if (a !== null) HV.setQuality(a); for (let i = 0; i < f * t; i++) HV.adapt(1 / f); HV.fixed = true; return { q: HV.level, s: HV.scale, half: HV.gov.half, cap: HV.gov.cap }; }, [start, fps, sec]);
+        let r = await run(2, 60, 20); assert.deepEqual([r.q, r.s], [2, 1], 'à 60 images/s, rien ne baisse'); r = await run(2, 45, 5); assert.ok(r.q === 2 && r.s < 1, 'd’abord la définition'); r = await run(null, 60, 90); assert.equal(r.s, 1, 'la définition remonte');
+        r = await run(2, 40, 60); assert.equal(r.q, 0, 'puis le niveau'); assert.ok(r.half, 'en dernier recours, 30 images/s régulières'); r = await run(1, 30, 12); assert.ok(r.cap && r.q === 1 && r.s === 1, 'écran bridé à 30 : on ne dégrade pas'); assert.deepEqual(p.errs, []);
       },
     };
     for (const [n, f] of Object.entries(cases)) if (!only || only === n) try { await f(); console.log('ok  ', n); } catch (e) { failed++; console.log('ÉCHEC', n, e.message.split('\n').slice(0, 6).join(' | ')); }

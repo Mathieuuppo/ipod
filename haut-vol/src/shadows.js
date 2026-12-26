@@ -6,7 +6,7 @@ export const SH = { map: { value: null }, mat: { value: new THREE.Matrix4() } };
 let ORIG = null;
 export function installShadows(q, sunGLSL, clouds = 0.56, lamps = null) {
   const C = THREE.ShaderChunk; ORIG ??= { common: C.common, shadowmap_pars_fragment: C.shadowmap_pars_fragment, lights_fragment_begin: C.lights_fragment_begin }; Object.assign(C, ORIG);   // réinstallable à chaque changement de stade
-  const taps = [5, 9, 16][q], search = [0, 5, 8][q];
+  const taps = [5, 9, 16, 28][q], search = [0, 5, 8, 14][q];
   C.common += `
 #ifndef HV_CLOUD
 #define HV_CLOUD
@@ -59,8 +59,8 @@ export class Sun {
     this.dir = dir; this.q = q; const mk = (size, half, near, far, pen) => {
       const l = new THREE.DirectionalLight(color, power), s = l.shadow; l.castShadow = true; s.mapSize.setScalar(size); Object.assign(s.camera, { left: -half[0], right: half[0], top: half[1], bottom: -half[1], near, far }); s.autoUpdate = false; s.needsUpdate = true;
       s.radius = (far - near) * pen / (half[0] * 2); scene.add(l, l.target); return l; };
-    this.far = mk(q > 1 ? 4096 : 2048, [150, 108], 60, 520, 0.03); this.far.position.copy(dir).multiplyScalar(290).add(new THREE.Vector3(16, 0, 0)); this.far.target.position.set(16, 0, 0); this.far.shadow.bias = -0.0007; this.far.shadow.normalBias = 0.12;
-    if (q) { this.near = mk(q > 1 ? 2048 : 1536, [34, 34], 4, 250, 0.03); this.near.color.setScalar(0); this.near.shadow.bias = -0.0005; this.near.shadow.normalBias = 0.035; }
+    this.far = mk([2048, 2048, 4096, 6144][q], [150, 108], 60, 520, 0.03); this.far.position.copy(dir).multiplyScalar(290).add(new THREE.Vector3(16, 0, 0)); this.far.target.position.set(16, 0, 0); this.far.shadow.bias = -0.0007; this.far.shadow.normalBias = 0.12;
+    if (q) { this.near = mk([0, 1536, 2048, 4096][q], [34, 34], 4, 250, 0.03); this.near.color.setScalar(0); this.near.shadow.bias = -0.0005; this.near.shadow.normalBias = 0.035; }
     this.x = new THREE.Vector3(0, 1, 0).cross(dir).normalize(); this.y = new THREE.Vector3().crossVectors(dir, this.x); this.c = new THREE.Vector3(); this.f = new THREE.Vector3(); this.n = 0;
   }
   setNear(on) { if (this.near) this.near.visible = on; }

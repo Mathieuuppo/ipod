@@ -8,8 +8,8 @@ import { SH } from './shadows.js';
 import { NOISE_U, coverageTexture } from './textures.js';
 
 // pièces (rm.x) : 0 vêtement, 1 peau, 2 cheveux, 3 pantalon, 4 accessoire ; rm.y : bras gauche -1, bras droit +1
-function person(v) {
-  const g = new Geo(), W = [1, 1, 1], b = [1, 0.88, 1.2, 0.94][v], o = { c: W }; g.color = W;
+function person(v, det = 1) {
+  const g = new Geo(), W = [1, 1, 1], b = [1, 0.88, 1.2, 0.94][v], o = { c: W }; g.color = W; g.det = det;
   g.rm = [0, 0]; g.lathe([[0.2 * b, 0.42], [0.255 * b, 0.62], [0.235 * b, 0.86], [0.25 * b, 1.08], [0.17, 1.22], [0.075, 1.29]], 9, { ...o, sz: v === 2 ? 0.86 : 0.7 });
   if (v === 1 || v === 3) g.lathe([[0.36, 0.3], [0.33, 0.44], [0.2, 0.62]], 9, { ...o, sz: 0.95 });                     // jupe ou manteau long
   g.rm = [1, 0]; g.cyl([0, 1.24, 0], [0, 1.36, 0.01], 0.065, 0.06, 7, { c: W, caps: false }); g.ball(0, 1.47, 0.02, 0.118, 0.155, 0.135, 9, 7, o); g.ball(0, 1.455, 0.155, 0.022, 0.03, 0.025, 4, 3, o);
@@ -46,7 +46,7 @@ void pose(inout vec3 p, inout vec3 n, float pt, float side, vec4 a, float w, flo
 
 export function buildCrowd(renderer, scene, seats, fans, q, TEAM, occ) {
   let s = 99; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = seats.filter(() => R() < 0.9); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
-  const list = [...fans, ...pick].slice(0, [3200, 4600, 6000][q]), n = list.length, c = new THREE.Color(), ex = { value: new THREE.Vector4(0.05, 0.05, 0, 0) };
+  const list = [...fans, ...pick].slice(0, [3200, 4600, 6000, 9000][q]), n = list.length, c = new THREE.Color(), ex = { value: new THREE.Vector4(0.05, 0.05, 0, 0) };
   const pal = ['#d9cdb4', '#6d5238', '#7f8a5a', '#a8452f', '#4b5560', '#c9a65a', '#efe6d2', '#36404f', '#8d6a86', '#5b7f86'], skin = ['#f0c6a0', '#d9a07a', '#a86d47', '#6f4429', '#e8b48c', '#4d2f1e'], hair = ['#1a120c', '#3a2415', '#6e4a25', '#b58a4a', '#8c8a86', '#7a2f14'];
   const B = { m: new Float32Array(n * 16), ia: new Float32Array(n * 4), ic: new Float32Array(n * 3), is: new Float32Array(n * 4), ih: new Float32Array(n * 4), ip: new Float32Array(n * 4), iv: new Float32Array(n * 3), v: new Uint8Array(n) };
   const m4 = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -58,7 +58,7 @@ export function buildCrowd(renderer, scene, seats, fans, q, TEAM, occ) {
   });
 
   // ----- modèles proches -----
-  const cap = [70, 220, 420][q], reach = [15, 24, 36][q], geos = [0, 1, 2, 3].map(person), U = { uT: T, ex, uR: { value: reach }, uCam: { value: new THREE.Vector3() } };
+  const cap = [70, 220, 420, 1100][q], reach = [15, 24, 36, 62][q], geos = [0, 1, 2, 3].map((v) => person(v, q > 2 ? 2 : 1)), U = { uT: T, ex, uR: { value: reach }, uCam: { value: new THREE.Vector3() } };
   const cols = `vec3 part(float pt){ if(pt<.5) return ic; if(pt<1.5) return is.rgb; if(pt<2.5) return ih.rgb; if(pt<3.5) return mix(vec3(.035,.04,.06),vec3(.2,.13,.08),ia.w); return ih.a<.5?vec3(.03,.075,.32):ih.a<1.5?vec3(.52,.15,.025):ic.bgr*.8+.05; }`;
   const mat = new THREE.MeshLambertMaterial(); mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -68,7 +68,7 @@ export function buildCrowd(renderer, scene, seats, fans, q, TEAM, occ) {
   const near = geos.map((g) => { const M = new THREE.InstancedMesh(g, mat, cap); for (const [k, z] of [['ia', 4], ['ic', 3], ['is', 4], ['ih', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * z), z); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.count = 0; M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M; });
 
   // ----- photographie des imposteurs : 8 angles × (4 silhouettes × 2 poses). R vêtement, V peau, B cheveux et pantalon -----
-  const cell = q > 1 ? 128 : 64, size = cell * 8, rt = new THREE.WebGLRenderTarget(size, size, { colorSpace: THREE.NoColorSpace }), cam = new THREE.OrthographicCamera(-0.75, 0.75, 2.6, -0.02, 0.1, 10), S = new THREE.Scene();
+  const cell = [64, 64, 128, 256][q], size = cell * 8, rt = new THREE.WebGLRenderTarget(size, size, { colorSpace: THREE.NoColorSpace }), cam = new THREE.OrthographicCamera(-0.75, 0.75, 2.6, -0.02, 0.1, 10), S = new THREE.Scene();
   const bm = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, ex, a: { value: new THREE.Vector4() }, w: { value: 0 } }, side: THREE.DoubleSide, vertexShader: `attribute vec2 rm; varying vec3 c; varying vec3 vn; uniform vec4 a; uniform float w; ${POSE} void main(){ vec3 p=position,n=normal; pose(p,n,rm.x,rm.y,a,w,0.,uT); vn=n; float l=.62+.38*smoothstep(.2,1.2,p.y); c=rm.x<.5||rm.x>3.5?vec3(l,0.,0.):rm.x<1.5?vec3(0.,l,0.):vec3(0.,0.,l); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: 'varying vec3 c; varying vec3 vn; void main(){ vec3 n=normalize(vn); gl_FragColor=vec4(c*(.72+.28*n.y)*(.75+.25*abs(n.z)),1.); }' });
   const body = new THREE.Mesh(geos[0], bm); body.frustumCulled = false; S.add(body); const old = new THREE.Color(), oa = renderer.getClearAlpha(); renderer.getClearColor(old); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); const ac = renderer.autoClear; renderer.autoClear = false;
   for (let v = 0; v < 4; v++) for (let p = 0; p < 2; p++) for (let k = 0; k < 8; k++) { const r = k * Math.PI / 4; body.geometry = geos[v]; bm.uniforms.a.value.set(0.4, 0, p, 0.3); bm.uniforms.w.value = p; bm.uniformsNeedUpdate = true; cam.position.set(Math.sin(r) * 5, 0, Math.cos(r) * 5); cam.rotation.set(0, r, 0); cam.updateMatrixWorld(); rt.viewport.set(k * cell, (v * 2 + p) * cell, cell, cell); rt.scissor.copy(rt.viewport); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(S, cam); }
@@ -102,7 +102,7 @@ void main(){ vec3 o=cameraPosition-ip.xyz; vec3 e=ip.xyz-uCam; vec3 t=normalize(
     near.forEach((M, v) => { M.count = cnt[v]; M.instanceMatrix.needsUpdate = true; for (const k of ['ia', 'ic', 'is', 'ih']) M.geometry.attributes[k].needsUpdate = true; }); U.uR.value = r; U.uCam.value.copy(p); last.copy(p); if (Math.max(...cnt) < cap * 0.6) r = Math.min(want, r * 1.08);
   };
   return { count: n, mesh: far, near,
-    setLevel(l) { fg.instanceCount = blob.geometry.instanceCount = Math.min(n, [3200, 4600, 6000][l]); want = Math.min(reach, [15, 24, 36][l]); r = Math.min(r, want); last.x = 1e9; },
+    setLevel(l) { fg.instanceCount = blob.geometry.instanceCount = Math.min(n, [3200, 4600, 6000, 9000][l]); want = Math.min(reach, [15, 24, 36, 62][l]); r = Math.min(r, want); last.x = 1e9; },
     cheer(t, k) { target[t] = Math.max(target[t], k); if (k >= 1) grief[1 - t] = 1; },
     view(p) { if (last.distanceToSquared(p) > 2) refill(p); },
     update(dt) { const e = ex.value, k = Math.min(1, dt * 5); for (let t = 0; t < 2; t++) { target[t] += (0.06 - target[t]) * dt * 0.35; grief[t] *= Math.exp(-dt * 0.4); } e.x += (target[0] - e.x) * k; e.y += (target[1] - e.y) * k; e.z += (grief[0] - e.z) * k; e.w += (grief[1] - e.w) * k; } };

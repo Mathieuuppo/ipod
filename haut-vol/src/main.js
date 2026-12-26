@@ -4,7 +4,7 @@ import { Sim, F, KEEPER, attackDir, clamp, dist } from './sim.js';
 import { bakeMaterials, noiseTexture, quadMat, fullscreen, NOISE } from './textures.js';
 import { installShadows, Sun } from './shadows.js';
 import { A, ARENAS, SUN, SUN_COLOR, sunGLSL, setArena, T } from './arena.js';
-import { buildSky, buildWorld } from './world.js';
+import { buildSky, buildWorld, BLADES } from './world.js';
 import { buildCeleste, buildCelesteWorld } from './celeste.js';
 import * as lightvol from './lightvol.js';
 import { Fx } from './fx.js';
@@ -17,11 +17,11 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 
 const $ = (id) => document.getElementById(id), store = { get(k) { try { return localStorage.getItem('hautvol.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('hautvol.' + k, v); } catch { /* stockage indisponible */ } } };
-const stage = $('stage'), touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1, sound = new Sound();
+const stage = $('stage'), phone = matchMedia('(pointer:coarse)').matches, touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1, sound = new Sound();
 const ICON = { pass: 'M3 17c4-9 9-11 16-10M14 3l6 4-5 5', shoot: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12', change: 'M4 9h13l-4-5M20 15H7l4 5', cut: 'M7 21v-7l-3-4 2-1 3 3V4l2-1 1 7 1-8 2 1v8l2-6 2 1-1 11-3 5', charge: 'M3 12h11M10 6l6 6-6 6M20 4v16', short: 'M4 15c4-5 8-6 12-5M12 6l5 4-5 4', long: 'M2 18C7 5 16 4 21 11M21 4v7h-7' };
 let q = 1, auto = true;              // 0 Bas, 1 Moyen, 2 Élevé ; choisi par mesure tant que le joueur n'impose rien
 
-let renderer, scene, camera, post, world, stadium, pilots, ball, wind, sun, fx, input, sim, mode = 'load', paused = false, forced = false, scale = 1, W = 1, H = 1, baseDpr = 1;
+let renderer, scene, camera, post, world, stadium, pilots, ball, wind, sun, fx, input, sim, mode = 'load', paused = false, forced = false, scale = 1, built = 0, W = 1, H = 1, baseDpr = 1;
 const step = async (pc, msg) => { $('bar').firstElementChild.style.width = pc + '%'; $('loadT').textContent = msg; await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); }); };
 
 let looping = false;
@@ -31,34 +31,36 @@ async function boot(place) {
     const old = renderer, c = $('gl').cloneNode(false); await step(4, 'On change de stade'); $('gl').replaceWith(c); old.dispose(); old.forceContextLoss(); renderer = post = null; }
   layout(); await step(12, 'Mise en place du rendu');
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('L’appareil a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
-  { const m = store.get('qm'); auto = !(m >= 0 && m <= 2 && m !== null && m !== ''); q = auto ? guess() : +m; } installShadows(q, sunGLSL, A.clouds, place === 1 ? lightvol : null); noiseTexture();
-  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, A.steps[0]); const sky = place === 1, tex = bakeMaterials(renderer, q ? 1 : 0.5, sky ? ['marble', 'stone', 'cloth', 'grass'] : null);
+  { const m = store.get('qm'); auto = !(m >= 0 && m <= 3 && m !== null && m !== ''); q = auto ? guess() : +m; if (q > 2 && phone) q = 2; built = q; } installShadows(q, sunGLSL, A.clouds, place === 1 ? lightvol : null); noiseTexture();
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, A.steps[0]); const sky = place === 1, tex = bakeMaterials(renderer, [0.5, 1, 1, 2][q], sky ? ['marble', 'stone', 'cloth', 'grass'] : null);
   await step(38, A.steps[1]); if (!sky) buildSky(renderer, scene, q); scene.environmentIntensity = A.env;
   sun = new Sun(scene, SUN, SUN_COLOR, A.power, q); scene.add(new THREE.HemisphereLight(...A.hemi));
   await step(52, A.steps[2]); world = (sky ? buildCelesteWorld : buildWorld)(renderer, scene, tex, q); await step(70, A.steps[3]); try { await Promise.race([Promise.all([document.fonts.load('800 40px "Barlow Condensed"', '0123456789'), document.fonts.load('600 20px "Barlow Condensed"')]), new Promise((r) => setTimeout(r, 1500))]); } catch { /* police de secours */ }
-  stadium = (sky ? buildCeleste : buildStadium)(renderer, scene, tex, q); await step(84, 'Les voltigeurs s’échauffent'); pilots = buildPilots(scene, tex); ball = buildBall(scene); wind = buildWind(scene); fx = new Fx(scene, q); post = new Post(renderer, q ? 4 : 2);
+  stadium = (sky ? buildCeleste : buildStadium)(renderer, scene, tex, q); await step(84, 'Les voltigeurs s’échauffent'); pilots = buildPilots(renderer, scene, q); ball = buildBall(scene); wind = buildWind(scene); fx = new Fx(scene, q); post = new Post(renderer, q ? 4 : 2, q > 2);
   sim = new Sim({ human: false }); if (!input) bindUI(); setQuality(q); layout(); reflections(); await step(94, 'Derniers réglages'); renderer.compile(scene, camera); show('menu'); $('menu').hidden = true; if (!looping) { looping = true; frame(performance.now()); } await step(100, ''); window.HV_READY = true; $('load').style.opacity = 0; setTimeout(() => { if (mode !== 'load') $('load').hidden = true; }, 750); if (mode === 'menu') $('menu').hidden = false; places();
 }
-async function travel(i, then) {      // va dans un autre stade, puis enchaîne
-  if (mode === 'load') return; if (A.index === i) { then?.(); return; } dir.stop(false); mode = 'load'; for (const id of ['menu', 'end', 'hud']) $(id).hidden = true; $('load').hidden = false; $('load').style.opacity = 1; await boot(i); then?.();
+const rebuild = () => travel(A.index, null, true);   // modèles et textures refaits au niveau choisi
+async function travel(i, then, force = false) {      // va dans un autre stade, puis enchaîne
+  if (mode === 'load') return; if (A.index === i && !force) { then?.(); return; } dir.stop(false); mode = 'load'; for (const id of ['menu', 'end', 'hud']) $(id).hidden = true; $('load').hidden = false; $('load').style.opacity = 1; await boot(i); then?.();
 }
 const places = () => document.querySelectorAll('#places button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.a === A.index)));
 
 // mesure éclair de la carte graphique : un calcul lourd sur 1 million de pixels, chronométré au premier lancement
 function guess() {
-  const a = store.get('qa'); if (a !== null && +a >= 0 && +a <= 2) return +a;
+  const a = store.get('qg'); if (a !== null && a !== '' && +a >= 0 && +a <= 3) return +a;
   const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), px = new Uint8Array(4), m = quadMat(`precision highp float; in vec2 vUv; out vec4 o; ${NOISE} void main(){ float s=0.; for(int i=0;i<10;i++) s+=fb(vUv+float(i)*.1,vec2(8.),6); o=vec4(s*.1); }`); let best = 1e9;
   for (let i = 0; i < 4 && best > 0; i++) { const t = performance.now(); fullscreen(renderer, rt, m); renderer.readRenderTargetPixels(rt, 0, 0, 1, 1, px); const d = performance.now() - t; if (i || d > 250) best = Math.min(best, d); if (d > 250) break; } rt.dispose(); m.dispose();
-  const r = best < 9 ? 2 : best < 45 ? 1 : 0, mem = navigator.deviceMemory || 8; return mem <= 3 ? 0 : mem <= 4 ? Math.min(r, 1) : r;
+  const r = best < 2.4 && !phone ? 3 : best < 9 ? 2 : best < 45 ? 1 : 0, mem = navigator.deviceMemory || 8; return mem <= 3 ? 0 : mem <= 4 ? Math.min(r, 1) : r;
 }
 function reflections() {            // le stade et la forêt vus depuis le centre du terrain, pour les reflets des engins
   const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), c = new THREE.CubeCamera(0.5, 2600, rt); c.position.set(0, 14, 0); camera.position.set(0, 14, 0); camera.updateMatrixWorld(); sun.update(camera, 0); stadium.crowd.view(new THREE.Vector3(0, 900, 0));
-  c.update(renderer, scene); const p = new THREE.PMREMGenerator(renderer); pilots.mat.envMap = p.fromCubemap(rt.texture).texture; pilots.mat.needsUpdate = true; p.dispose(); rt.dispose();
+  c.update(renderer, scene); const p = new THREE.PMREMGenerator(renderer); const env = p.fromCubemap(rt.texture).texture; for (const m of pilots.mats) { m.envMap = env; m.needsUpdate = true; } p.dispose(); rt.dispose();
 }
 
 function setQuality(n) {
-  q = n; store.set(auto ? 'qa' : 'qm', n); if (auto) store.set('qm', ''); baseDpr = Math.min(window.devicePixelRatio || 1, [1.2, 1.6, 2][n]); gov.drop = gov.good = 0; gov.half = false; gov.wait = 2; scale = 1; if (post) { post.useAO = post.volOn = n > 1; post.bk = n ? 2 : 4; post.sharp = n ? 1 : 0; post.rays = n > 0; } world.blades.geometry.instanceCount = Math.min(world.blades.geometry.userData.n, [2600, 9000, 20000][n]); sun.setNear(n > 0); weak = 0; stadium.crowd.setLevel(n);
-  document.querySelectorAll('#qual button').forEach((b) => b.setAttribute('aria-pressed', String(auto ? b.dataset.q === '-1' : +b.dataset.q === n))); $('qual').firstElementChild.textContent = auto ? `Auto : ${['bas', 'moyen', 'élevé'][n]}` : 'Auto'; resize();
+  q = n; store.set(auto ? 'qg' : 'qm', n); if (auto) store.set('qm', ''); baseDpr = n > 2 ? Math.min(2.4, Math.max(1, window.devicePixelRatio || 1) * 1.5) : Math.min(window.devicePixelRatio || 1, [1.2, 1.6, 2][n])   // Ultra : image calculée plus grande que l'écran, puis réduite
+    ; gov.drop = gov.good = 0; gov.half = false; gov.wait = 2; scale = 1; if (post) { post.useAO = post.volOn = n > 1; post.bk = n ? 2 : 4; post.sharp = n ? 1 : 0; post.rays = n > 0; } world.blades.geometry.instanceCount = Math.min(world.blades.geometry.userData.n, BLADES[n]); sun.setNear(n > 0); weak = 0; stadium.crowd.setLevel(n);
+  document.querySelectorAll('#qual button').forEach((b) => b.setAttribute('aria-pressed', String(auto ? b.dataset.q === '-1' : +b.dataset.q === n))); $('qual').firstElementChild.textContent = auto ? `Auto : ${['bas', 'moyen', 'élevé', 'ultra'][n]}` : 'Auto'; resize();
 }
 function layout() {                 // portrait : invitation ; écran verrouillé : la scène pivote d'un quart de tour
   const portrait = innerHeight > innerWidth * 1.02, narrow = portrait && (touch || innerWidth < 620); if (!portrait) forced = false;
@@ -66,7 +68,7 @@ function layout() {                 // portrait : invitation ; écran verrouill�
   if (input) { input.rotated = narrow && forced; input.reset(); } if (narrow && !forced && (mode === 'match' || mode === 'train' || mode === 'intro')) pause('Tu peux reprendre en paysage.');
   [W, H] = narrow && forced ? [innerHeight, innerWidth] : [innerWidth, innerHeight]; resize();
 }
-function resize() { if (!post) return; const k = Math.min(baseDpr, Math.sqrt([1.5e6, 2.6e6, 4.4e6][q] / (W * H))) * scale;   // grand écran : nombre de pixels plafonné
+function resize() { if (!post) return; const k = Math.min(baseDpr, Math.sqrt([1.5e6, 2.6e6, 4.4e6, 8.4e6][q] / (W * H))) * scale;   // grand écran : nombre de pixels plafonné
   renderer.setPixelRatio(1); renderer.setSize(Math.round(W * k), Math.round(H * k), false); post.resize(Math.round(W * k), Math.round(H * k)); camera.aspect = W / H; camera.updateProjectionMatrix(); }
 
 // ---------- Interface ----------
@@ -79,7 +81,7 @@ function bindUI() {
   const on = (id, f) => $(id).addEventListener('click', () => { sound.unlock(); sound.play('tap'); f(); });
   on('play', () => { full(); store.get('trained') || A.index ? startIntro() : startTraining(); }); on('train', () => { full(); travel(0, startTraining); }); document.querySelectorAll('#places button').forEach((b) => b.addEventListener('click', () => { sound.unlock(); sound.play('tap'); travel(+b.dataset.a); })); on('pause', () => pause('')); on('resume', resume); on('quit', toMenu); on('home', toMenu); on('again', startMatch);
   on('skip', () => { if (dir.on) dir.skip(); else if (mode === 'train') { store.set('trained', 1); startIntro(); } }); const mute = () => { sound.mute(!sound.muted); for (const i of ['mute', 'mute2']) $(i).textContent = sound.muted ? 'Son coupé' : 'Son activé'; }; on('mute', mute); on('mute2', mute); bindPC();
-  $('qual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; auto = b.dataset.q === '-1'; setQuality(auto ? guess() : +b.dataset.q); }); $('force').addEventListener('click', () => { forced = true; layout(); });
+  $('qual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; auto = b.dataset.q === '-1'; const n = auto ? guess() : +b.dataset.q; if (n > built || (built > 2 && n < 3)) { store.set(auto ? 'qg' : 'qm', n); if (auto) store.set('qm', ''); rebuild(); } else setQuality(n); }); $('force').addEventListener('click', () => { forced = true; layout(); });
   let down = false; stage.addEventListener('pointerdown', (e) => { down = dir.on && !paused && dir.age > (mode === 'intro' ? 0.4 : 1) && !e.target.closest('[data-ui]'); }); stage.addEventListener('pointerup', () => { if (down && dir.on && !paused && dir.opt.skip) dir.skip(); down = false; });
   addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250)); visualViewport?.addEventListener('resize', layout); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(''); sound.hush(true); } else if (!paused) sound.hush(false); });
 }
@@ -233,7 +235,7 @@ function tick(dt) {
 }
 function draw(k, dt) {
   const me = sim.me, human = mode === 'match' || mode === 'train', has = human && !dir.on && sim.ball.owner === me && sim.phase === 'play', view = dir.view || sim; let t1 = null, t2 = null; if (has) { if (me.slot === KEEPER) { const t = sim.keeperTargets(); t1 = t.short; t2 = t.long; } else t1 = sim.passTarget(); }
-  if (dir.view) k = dir.k; pilots.update(view, k, dt, t1, camera.position, dir.on ? dir.shot.clear || 0 : sim.phase === 'goal' ? 7 : 0); ball.update(view, k, dt, camera.position, pilots.trails, pilots.rigs); moveCamera(dt); pilots.trails.flush(camera.position); wind.update(sim, dt, sim.scoutMode); const px = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); stadium.update(dt, px); fx.tick(px);
+  if (dir.view) k = dir.k; pilots.update(view, k, dt, t1, camera.position, dir.on ? dir.shot.clear || 0 : sim.phase === 'goal' ? 7 : 0, 62 / camera.fov); ball.update(view, k, dt, camera.position, pilots.trails, pilots.rigs); moveCamera(dt); pilots.trails.flush(camera.position); wind.update(sim, dt, sim.scoutMode); const px = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); stadium.update(dt, px); fx.tick(px);
   stadium.nets[1].material.uniforms.op.value = human && !dir.on && me.id === KEEPER ? 0.16 : 1; stadium.nets[0].material.uniforms.op.value = 1; { const u = world.blades.material.uniforms, k = 1 - clamp((camera.position.y - 9) / 12, 0, 1); world.blades.visible = k > 0.02; u.uH.value = k; camera.getWorldDirection(tmp); tmp.y = 0; u.uC.value.copy(camera.position).addScaledVector(tmp.normalize(), 13 + camera.position.y * 0.5); } stadium.crowd.view(camera.position);
   if (sim.queuedShot === undefined) sim.queuedShot = null; sound.flight(human && !dir.on ? me.speed : 9, human && !dir.on ? Math.max(0, -me.pitch) : 0); hud(dt, t1, t2);
   sun.update(camera, T.value); renderer.info.reset(); world.water.userData.reflect(renderer, camera, q > 0); post.render(scene, camera, dt, human && !paused && !dir.on ? clamp((me.speed - 22) / 13, 0, 1) : 0, sun);
@@ -251,5 +253,5 @@ function adapt(raw) {
   } else if (++gov.good > 16 && scale < 1) { gov.good = 0; gov.drop = 0; scale = Math.min(1, scale * 1.1); gov.wait = 1; resize(); }
 }
 // accès pour les tests automatiques
-const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get device() { return device; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, get arena() { return A.index; }, get stats() { return stats; }, G, get beams() { return stadium.beams; }, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; } };
+const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get device() { return device; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, get arena() { return A.index; }, get stats() { return stats; }, G, get beams() { return stadium.beams; }, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; }, get built() { return built; } };
 boot(+store.get('arena') === 1 ? 1 : 0);

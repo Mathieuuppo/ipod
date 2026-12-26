@@ -18,7 +18,7 @@ function cloud(scene, n, add) {
 }
 export const HUES = [[[0.05, 0.16, 0.75], [0.75, 0.80, 0.95], [0.9, 0.62, 0.16], [0.1, 0.35, 0.9]], [[0.85, 0.24, 0.02], [0.95, 0.85, 0.7], [0.9, 0.55, 0.1], [0.6, 0.1, 0.02]]];
 export class Fx {
-  constructor(scene, q) { this.k = [0.45, 0.75, 1][q]; this.conf = cloud(scene, CONF, false); this.spark = cloud(scene, SPARK, true); }
+  constructor(scene, q) { this.k = [0.45, 0.75, 1, 1][q]; this.conf = cloud(scene, CONF, false); this.spark = cloud(scene, SPARK, true); }
   confetti(p, team, n = 160, dir = [0, 1, 0], v = 11) { for (let i = 0; i < n * this.k; i++) { const r = () => Math.random() * 2 - 1; this.conf.put({ x: p.x + r(), y: p.y + r(), z: p.z + r() }, [dir[0] * v + r() * 7, dir[1] * v * (0.6 + Math.random() * 0.8) + r() * 3, dir[2] * v + r() * 7], HUES[team][Math.floor(Math.random() * 4)], 3.4 + Math.random() * 2.2, Math.random() * 0.25); } this.conf.done(); }
   firework(p, team, late = 0) { const c = HUES[team][Math.floor(Math.random() * 4)], w = 13 + Math.random() * 9; for (let i = 0; i < 120 * this.k; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.2832, s = Math.sqrt(1 - u * u), v = w * (0.85 + Math.random() * 0.15); this.spark.put(p, [Math.cos(a) * s * v, u * v, Math.sin(a) * s * v], i % 9 ? c : [1, 0.9, 0.7], 1.5 + Math.random() * 0.8, late); } this.spark.done(); }
   tick(h) { this.conf.tick(h); this.spark.tick(h); }

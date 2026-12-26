@@ -37,8 +37,8 @@ float spiral(vec3 p,float st){ float t=(atan(p.z,p.x)-vA.w)/TAU; float s=mix(t,c
 vec3 room(vec3 ro,vec3 rd,float R){
   float a=dot(rd.xz,rd.xz)+1e-5,b=dot(ro.xz,rd.xz),t=(-b+sqrt(max(0.,b*b-a*(dot(ro.xz,ro.xz)-R*R))))/a, rc=R*.14, k=b*b-a*(dot(ro.xz,ro.xz)-rc*rc); int id=0;
   if(k>0.){ float c=(-b-sqrt(k))/a; if(c>0.&&c<t){ t=c; id=1; } } t=min(t,14.);
-  float st=t/float(${q ? 28 : 18}),u=st*.35,h0=spiral(ro,1.); bool hit=false;
-  for(int i=0;i<${q ? 28 : 18};i++){ float h=spiral(ro+rd*u,1.); if(h>.87){ hit=true; break; } h0=h; u+=st; if(u>t) break; }
+  float st=t/float(${[18, 28, 28, 56][q]}),u=st*.35,h0=spiral(ro,1.); bool hit=false;
+  for(int i=0;i<${[18, 28, 28, 56][q]};i++){ float h=spiral(ro+rd*u,1.); if(h>.87){ hit=true; break; } h0=h; u+=st; if(u>t) break; }
   vec3 n; if(hit){ float lo=u-st,hi=u; for(int i=0;i<5;i++){ float md=(lo+hi)*.5; if(spiral(ro+rd*md,1.)>.87) hi=md; else lo=md; } t=hi; h0=spiral(ro+rd*lo,1.); id=h0<.022?2:h0>.845?3:4; }
   vec3 p=ro+rd*t; float an=atan(p.z,p.x)-vA.w, r=length(p.xz); vec3 al=vec3(.50,.43,.37);
   if(id==2){ n=vec3(0.,1.,0.); al*=1.5*mix(1.,.45,smoothstep(.75,1.,fract(an/TAU*NS))); }          // dessus de marche

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Geo, col } from './geo.js';
 import { pbr, NOISE_U } from './textures.js';
 import { sunGLSL, T } from './arena.js';
-import { GAO, TURF, buildSky, grassBlades, noise } from './world.js';
+import { GAO, TURF, buildSky, grassBlades, BLADES, noise } from './world.js';
 import { AO_SIZE, Occlusion, bakedChunks } from './bake.js';
 import { Beams, bakeLight } from './lightvol.js';
 import { PITCH, Windows } from './tower.js';
@@ -31,7 +31,7 @@ const DOME = /* glsl */`
 
 // ---------- Mer de nuages et îles ----------
 function clouds(scene, q) {
-  const A0 = q ? 160 : 96, R0 = q ? 64 : 40, p = [], ix = []; for (let j = 0; j <= R0; j++) for (let i = 0; i <= A0; i++) { const a = i / A0 * Math.PI * 2, r = 20 + (j / R0) ** 2 * 2350; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i < A0 && j < R0) { const k = j * (A0 + 1) + i; ix.push(k, k + 1, k + A0 + 1, k + 1, k + A0 + 2, k + A0 + 1); } }
+  const A0 = [96, 160, 160, 320][q], R0 = [40, 64, 64, 128][q], p = [], ix = []; for (let j = 0; j <= R0; j++) for (let i = 0; i <= A0; i++) { const a = i / A0 * Math.PI * 2, r = 20 + (j / R0) ** 2 * 2350; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i < A0 && j < R0) { const k = j * (A0 + 1) + i; ix.push(k, k + 1, k + A0 + 1, k + 1, k + A0 + 2, k + A0 + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
   const H = 'float ch(vec2 p){ vec2 w=vec2(uT*1.1,uT*.6); float a=texture2D(hvNoise,(p+w)/760.).g, b=texture2D(hvNoise,(p-w*.6)/290.).b, c=texture2D(hvNoise,(p+w*1.7)/110.).b; return a*46.+b*22.+c*7.; }';
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: T, hvNoise: NOISE_U },
@@ -71,14 +71,14 @@ function pitch(scene, tex) {
 export function buildCelesteWorld(renderer, scene, tex, q) {
   { const w = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); w.needsUpdate = true; GAO.value = w; }
   buildSky(renderer, scene, q, SKY, DOME, `const vec3 MOON=${sunGLSL};\n${STARS}`); clouds(scene, q); pitch(scene, tex);
-  const mat = rockMat(), N = q ? 120 : 72, out = Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), X = F.A + EDGE + 3, Z = F.B + EDGE + 3, r = (Math.abs(c / X) ** 2.3 + Math.abs(s / Z) ** 2.3) ** (-1 / 2.3) * (1 + (noise(c * 5 + 9, s * 5) - 0.5) * 0.1); return [c * r, s * r]; });
-  const isle = new THREE.Mesh(rock((a) => out[Math.round(a / 6.2831853 * N) % N], 118, 1, N, q ? 18 : 12, false), mat); isle.position.y = -0.7; isle.receiveShadow = true; scene.add(isle);
+  const mat = rockMat(), N = [72, 120, 120, 240][q], out = Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), X = F.A + EDGE + 3, Z = F.B + EDGE + 3, r = (Math.abs(c / X) ** 2.3 + Math.abs(s / Z) ** 2.3) ** (-1 / 2.3) * (1 + (noise(c * 5 + 9, s * 5) - 0.5) * 0.1); return [c * r, s * r]; });
+  const isle = new THREE.Mesh(rock((a) => out[Math.round(a / 6.2831853 * N) % N], 118, 1, N, [12, 18, 18, 40][q], false), mat); isle.position.y = -0.7; isle.receiveShadow = true; scene.add(isle);
   // archipel : rochers suspendus, coiffés d'herbe et de cristaux
   const gl = new Geo(), R = []; const forms = [2, 3, 4].map((s) => rock((a) => { const r = 20 * (0.75 + noise(Math.cos(a) * 2 + s * 5, Math.sin(a) * 2) * 0.55); return [Math.cos(a) * r, Math.sin(a) * r]; }, 44, s, 28, 8));
   for (let i = 0; i < 16; i++) { const a = i * 2.4 + 0.5, r = 190 + (i * 67 % 330), k = 0.45 + (i * 37 % 100) / 78, y = -62 + (i * 53 % 105), M = new THREE.Mesh(forms[i % 3], mat); M.position.set(Math.cos(a) * r, y, Math.sin(a) * r * 1.15); M.scale.setScalar(k); M.rotation.y = i; M.matrixAutoUpdate = false; M.updateMatrix(); scene.add(M);
     for (let j = 0; j < 5; j++) { const b = j * 1.9 + i, d = 9 * k * (0.3 + j * 0.16), h = (3 + (i * 7 + j * 5) % 7) * k; gl.at(M.position.x + Math.cos(b) * d, y + 0.8 * k, M.position.z + Math.sin(b) * d, b, 0.25 * Math.sin(b * 3)).lathe([[0.01, 0], [0.8 * k, h * 0.25], [0.01, h]], 5, { facet: true, c: j % 2 ? ICE.map((x) => x * 0.55) : [1.1, 0.7, 2.4] }).pop(); } }
   R.push(new THREE.Mesh(gl.build(), new THREE.MeshBasicMaterial({ vertexColors: true }))); scene.add(...R);
-  const blades = grassBlades(scene, [2600, 9000, 20000][q]); return { water: { userData: { reflect() {} } }, blades, counts: {} };
+  const blades = grassBlades(scene, BLADES[q], q); return { water: { userData: { reflect() {} } }, blades, counts: {} };
 }
 
 // ---------- Tribunes, flèches et portique ----------

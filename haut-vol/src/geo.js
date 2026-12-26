@@ -5,7 +5,7 @@ const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color()
 export const col = (hex) => { _c.set(hex); return [_c.r, _c.g, _c.b]; };   // sRGB -> linéaire
 
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.m = []; this.M = new THREE.Matrix4(); this.N = new THREE.Matrix3(); this.stack = []; this.color = [1, 1, 1]; this.rm = [0.7, 0]; this.bevel = 0; this.grain = true; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.m = []; this.M = new THREE.Matrix4(); this.N = new THREE.Matrix3(); this.stack = []; this.color = [1, 1, 1]; this.rm = [0.7, 0]; this.bevel = 0; this.grain = true; this.det = 1; }
   push(m) { this.stack.push(this.M.clone()); this.M.multiply(m); this.N.getNormalMatrix(this.M); return this; }
   at(x, y, z, ry = 0, rx = 0, rz = 0) { return this.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z)); }
   pop() { this.M = this.stack.pop(); this.N.getNormalMatrix(this.M); return this; }
@@ -50,6 +50,7 @@ export class Geo {
   }
   // tronc de cône lissé entre deux points
   cyl(a, b, ra, rb, n = 8, { c = this.color, cb = c, caps = true, ka = 1, kb = 1, flat = 1 } = {}) {
+    n = Math.round(n * this.det);
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), y = B.clone().sub(A).normalize(), t = Math.abs(y.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const x = new THREE.Vector3().crossVectors(t, y).normalize(), z = new THREE.Vector3().crossVectors(x, y), s = (ra - rb) / (L || 1);
     this.push(new THREE.Matrix4().makeBasis(x, y, z.negate().multiplyScalar(-1)).setPosition(A));
@@ -68,16 +69,18 @@ export class Geo {
   }
   // surface de révolution autour de y : profil [[r,y],...] du bas vers le haut
   lathe(prof, n = 12, { c = this.color, cs = null, facet = false, a0 = 0, sx = 1, sz = 1 } = {}) {
+    if (!facet) n = Math.round(n * this.det);   // det : finesse des formes rondes
     const N = prof.map((_, i) => { const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; });
-    let len = 0; const S = prof.map((p, i) => (len += i ? Math.hypot(p[0] - prof[i - 1][0], p[1] - prof[i - 1][1]) : 0));
+    const mir = this.M.determinant() < 0; let len = 0; const S = prof.map((p, i) => (len += i ? Math.hypot(p[0] - prof[i - 1][0], p[1] - prof[i - 1][1]) : 0));
     for (let i = 0; i < n; i++) for (let j = 0; j < prof.length - 1; j++) {
       const A = a0 + i / n * Math.PI * 2, B = a0 + (i + 1) / n * Math.PI * 2, m = (A + B) / 2;
       const V = (ang, k) => { const q = facet ? m : ang, cc = cs ? cs[k] : c; this.vert(Math.cos(ang) * prof[k][0] * sx, prof[k][1], Math.sin(ang) * prof[k][0] * sz, Math.cos(q) * N[k][0] / sx, N[k][1], Math.sin(q) * N[k][0] / sz, (ang - a0) * Math.max(prof[k][0], 0.3), S[k], cc); };
-      V(A, j); V(A, j + 1); V(B, j + 1); V(A, j); V(B, j + 1); V(B, j);
+      if (mir) { V(A, j); V(B, j + 1); V(A, j + 1); V(A, j); V(B, j); V(B, j + 1); } else { V(A, j); V(A, j + 1); V(B, j + 1); V(A, j); V(B, j + 1); V(B, j); }
     }
     return this;
   }
   ball(x, y, z, rx, ry = rx, rz = rx, n = 12, m = 8, o = {}) {
+    m = Math.round(m * this.det);
     this.at(x, y, z); const p = []; for (let i = 0; i <= m; i++) { const a = -Math.PI / 2 + i / m * Math.PI; p.push([Math.cos(a), Math.sin(a) * ry]); }
     this.lathe(p.map(([r, h]) => [Math.max(r, 0.001), h]), n, { ...o, sx: rx, sz: rz }); return this.pop();
   }

@@ -53,8 +53,9 @@ export function fullscreen(renderer, target, material) {
 }
 export const quadMat = (fragmentShader, uniforms = {}, extra = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, depthTest: false, depthWrite: false, vertexShader: 'out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, ...extra });
 
-export function bakeMaterials(renderer, scale = 1, only = null) {
-  const out = {}, tmp = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+let HI = false;                      // Ultra : relief creusé pixel par pixel (parallaxe d'occlusion)
+export function bakeMaterials(renderer, scale = 1, only = null) { HI = scale > 1;
+  const out = {}, tmp = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), aniso = Math.min(scale > 1 ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   for (const [name, [size, res, bump, code]] of Object.entries(RECIPES)) { if (only && !only.includes(name)) continue;
     const px = Math.max(256, res * scale), mk = (srgb) => new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace });
     const head = `precision highp float; in vec2 vUv; out vec4 o; ${NOISE} void surf(vec2 uv, out vec3 A, out float R, out float H){ ${code} }`;
@@ -62,10 +63,11 @@ export function bakeMaterials(renderer, scale = 1, only = null) {
     const a = mk(true), n = mk(false), r = mk(false), e = `ivec2 z=ivec2(${px}); ivec2 I=ivec2(gl_FragCoord.xy); #define G(x,y) texelFetch(t,(I+ivec2(x,y)+z)%z,0).r\n`.replace('#define', '\n#define'), k = (bump * px / size).toFixed(3);
     tmp.setSize(px, px); const pass = (to, frag, u) => { const m = quadMat(frag, u); fullscreen(renderer, to, m); m.dispose(); }, H2 = 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t; ';
     pass(tmp, `${head} void main(){ vec3 A; float R,H; surf(vUv,A,R,H); o=vec4(H*16.,R,0.,1.); }`); pass(a, `${head} void main(){ vec3 A; float R,H; surf(vUv,A,R,H); o=vec4(clamp(A,0.,1.),1.); }`);
-    pass(n, `${H2} void main(){ ${e} float h=G(0,0); vec3 n=normalize(vec3((h-G(1,0))*${k}/16.,(h-G(0,1))*${k}/16.,1.)); o=vec4(n*.5+.5,1.); }`, { t: { value: tmp.texture } });
+    let lo = 0, amp = 1; if (HI) { const b = new Uint16Array(256 * 256 * 4); renderer.readRenderTargetPixels(tmp, 0, 0, 256, 256, b); const v = []; for (let i = 0; i < b.length; i += 28) v.push(THREE.DataUtils.fromHalfFloat(b[i]) / 16); v.sort((x, y) => x - y); lo = v[Math.floor(v.length * 0.01)]; amp = Math.max(1e-5, v[Math.floor(v.length * 0.99)] - lo); }
+    pass(n, `${H2} void main(){ ${e} float h=G(0,0); vec3 n=normalize(vec3((h-G(1,0))*${k}/16.,(h-G(0,1))*${k}/16.,1.)); o=vec4(n*.5+.5,clamp((h/16.-(${lo.toFixed(6)}))/${amp.toFixed(6)},0.,1.)); }`, { t: { value: tmp.texture } });
     pass(r, `${H2} void main(){ ${e} float h=G(0,0), s=0.; for(int i=0;i<8;i++){ float g=float(i)*.785398; ivec2 d=ivec2(round(vec2(cos(g),sin(g))*3.)), f=ivec2(round(vec2(cos(g+.4),sin(g+.4))*9.)); s+=max(G(d.x,d.y)-h,0.)*1.4+max(G(f.x,f.y)-h,0.)*.7; } float c=s*${(px / size / 16 / 8 * 0.16).toFixed(4)}; o=vec4(clamp(1.-c*1.05,.35,1.),texelFetch(t,I,0).g,clamp(c*2.,0.,1.),1.); }`, { t: { value: tmp.texture } });
     for (const t of [a.texture, n.texture, r.texture]) t.repeat.set(1 / size, 1 / size);
-    out[name] = { map: a.texture, normalMap: n.texture, orm: r.texture, size };
+    out[name] = { map: a.texture, normalMap: n.texture, orm: r.texture, size, deep: Math.min(0.07, amp * bump) / size };
   }
   tmp.dispose(); return out;
 }
@@ -107,9 +109,13 @@ export function pbr(tex, { vertexRM = false, patch = null, key = '', baked = fal
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...(tex ? { map: tex.map, normalMap: tex.normalMap } : {}), ...o });
   m.onBeforeCompile = (s) => {
     const F = (a, b) => { s.fragmentShader = s.fragmentShader.replace(a, b); }, V = (a, b) => { s.vertexShader = s.vertexShader.replace(a, b); }, add = (a, c) => F(a, `${a}\n${c}`);
+    const pom = HI && tex?.deep > 0.0004; if (pom) { const u = /vMapUv|vNormalMapUv/g; for (const c of ['map_fragment', 'normal_fragment_maps']) s.fragmentShader = s.fragmentShader.replace(`#include <${c}>`, THREE.ShaderChunk[c].replace(u, 'hvU'));
+      s.fragmentShader = s.fragmentShader.replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>
+      vec2 hvU=vMapUv; float hvS=1.; { float D=length(vViewPosition); if(D<34.&&gl_FrontFacing){ mat3 F=getTangentFrame(-vViewPosition,normalize(vNormal),vMapUv); vec3 V=vViewPosition/D; vec3 t=vec3(dot(V,F[0]),dot(V,F[1]),max(dot(V,F[2]),.22)); vec2 gx=dFdx(vMapUv),gy=dFdy(vMapUv); float K=${tex.deep.toFixed(6)}*(1.-smoothstep(18.,34.,D)); const float N=18.; vec2 st=-t.xy/t.z*K/N; float h=1.,p=textureGrad(normalMap,hvU,gx,gy).a,q=p;
+        for(int i=0;i<18;i++){ if(h<=p) break; hvU+=st; h-=1./N; q=p; p=textureGrad(normalMap,hvU,gx,gy).a; } float a=p-h,b=h+1./N-q; hvU-=st*clamp(a/max(a+b,1e-4),0.,1.); } }`); }
     if (tex) { s.uniforms.hvORM = { value: tex.orm }; add('#include <common>', 'uniform sampler2D hvORM;'); }
     if (weather) { V('#include <common>', '#include <common>\nvarying vec3 vWp,vWn;'); V('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position; vWn=normal;'); add('#include <common>', 'varying vec3 vWp,vWn;'); }
-    add('#include <color_fragment>', `${tex ? 'vec3 orm=texture2D(hvORM,vMapUv).rgb;' : 'vec3 orm=vec3(1.);'} float bAO=1.; ${baked ? 'diffuseColor.rgb*=2.; bAO=vColor.a;' : ''}
+    add('#include <color_fragment>', `${tex ? `vec3 orm=texture2D(hvORM,${pom ? 'hvU' : 'vMapUv'}).rgb;` : 'vec3 orm=vec3(1.);'} float bAO=1.; ${baked ? 'diffuseColor.rgb*=2.; bAO=vColor.a;' : ''}
       ${weather ? `{ vec3 wn=normalize(vWn); vec4 z1=texture2D(hvNoise,vWp.xz*.019+vWp.y*vec2(.013,.031)), z2=texture2D(hvNoise,vec2(vWp.x+vWp.z,vWp.y*.09)*.11); float sd=1.-abs(wn.y), foot=smoothstep(2.4,.1,vWp.y+(z1.b-.5)*2.2)*sd, streak=smoothstep(.5,.82,z2.b)*sd*smoothstep(.25,.6,z1.g+.2); ${WEATHER[weather]} }` : ''}`);
     if (tex) F('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * orm.g;');
     if (vertexRM) { V('#include <common>', '#include <common>\nattribute vec2 rm; varying vec2 vRM;'); V('#include <begin_vertex>', '#include <begin_vertex>\nvRM=rm;'); add('#include <common>', 'varying vec2 vRM;'); F(/#include <roughnessmap_fragment>|float roughnessFactor = roughness \* orm\.g;/, 'float roughnessFactor = vRM.x;'); F('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); }
@@ -117,15 +123,23 @@ export function pbr(tex, { vertexRM = false, patch = null, key = '', baked = fal
       ${gloss ? `{ vec3 e=normalize(vViewPosition); float f=.045+.955*pow(1.-max(dot(e,nonPerturbedNormal),0.),5.); reflectedLight.indirectSpecular+=getIBLRadiance(e,nonPerturbedNormal,.05)*f*${gloss.toFixed(2)}*(1.-smoothstep(.42,.72,vRM.x)); }` : ''}`);
     if (patch) patch(s);
   };
-  m.customProgramCacheKey = () => `pbr${tex ? 1 : 0}${vertexRM ? 1 : 0}${baked ? 1 : 0}${weather}${gloss}${key}`;
+  m.customProgramCacheKey = () => `pbr${HI && tex ? tex.deep.toFixed(6) : ''}${tex ? 1 : 0}${vertexRM ? 1 : 0}${baked ? 1 : 0}${weather}${gloss}${key}`;
   return m;
 }
 
 // touffes de feuilles et rameaux (seules textures dessinées au trait, pour leur découpe)
+// rameau d'automne en haute définition : feuilles lobées, nervures, ombrage, taches
+function leafHD(g, R) {
+  const twig = (x, y, a, l, w, d) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.strokeStyle = '#4a3622'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + X) / 2 + R(-0.02, 0.02), (y + Y) / 2 + R(-0.02, 0.02), X, Y); g.stroke(); if (d) for (let i = 0; i < 3; i++) twig(x + (X - x) * R(0.4, 1), y + (Y - y) * R(0.4, 1), a + R(-0.9, 0.9), l * R(0.45, 0.75), w * 0.6, d - 1); };
+  for (let i = 0; i < 9; i++) twig(0.5, 0.5, i * 0.7 + R(-0.3, 0.3), R(0.16, 0.24), 0.0055, 2);
+  const N = 780; for (let i = 0; i < N; i++) { const a = R(0, 6.28), r = Math.sqrt(Math.random()) * 0.435, L = R(0.020, 0.036), t = i / N, lt = 34 + t * 36 + R(-9, 9), hu = R(30, 60), sa = R(10, 36); g.save(); g.translate(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r); g.rotate(a + R(-1.2, 1.2)); g.scale(L, L * R(0.55, 1)); g.shadowColor = 'rgba(20,10,0,.55)'; g.shadowBlur = 5; g.shadowOffsetY = 2;
+    const G = g.createLinearGradient(-1, -0.6, 1, 0.6); G.addColorStop(0, `hsl(${hu},${sa}%,${lt - 9}%)`); G.addColorStop(0.5, `hsl(${hu + 4},${sa}%,${lt + 4}%)`); G.addColorStop(1, `hsl(${hu - 8},${sa + 8}%,${lt - 3}%)`); g.fillStyle = G; g.beginPath(); g.moveTo(-1, 0); const lobes = 4; for (const s of [1, -1]) { for (let k = 0; k < lobes; k++) { const f = s > 0 ? k : lobes - 1 - k, x = -0.72 + f * 0.44, w = 0.62 * Math.sin((f + 0.9) / (lobes + 0.7) * Math.PI) + 0.12, x2 = x + 0.24 * s; if (s > 0) { g.quadraticCurveTo(x - 0.05, w * 1.25, x + 0.16, w); g.quadraticCurveTo(x + 0.3, w * 0.62, x2 + 0.06, w * 0.5); } else { g.quadraticCurveTo(x + 0.3, -w * 0.62, x + 0.16, -w); g.quadraticCurveTo(x - 0.05, -w * 1.25, x2 - 0.02, -w * 0.5); } } g.lineTo(s > 0 ? 1.05 : -1, 0); } g.closePath(); g.fill(); g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(250,240,190,.45)'; g.lineWidth = 0.05; g.beginPath(); g.moveTo(-1.25, 0); g.lineTo(0.95, 0); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { g.moveTo(-0.75 + k * 0.42, 0); g.lineTo(-0.5 + k * 0.42, s * 0.42); } g.stroke(); if (Math.random() < 0.35) { g.fillStyle = 'rgba(70,30,8,.35)'; g.beginPath(); g.arc(R(-0.5, 0.6), R(-0.25, 0.25), R(0.06, 0.16), 0, 7); g.fill(); } g.restore(); }
+}
 export function foliageTexture(kind, res = 512) {
   const c = document.createElement('canvas'); c.width = c.height = res; const g = c.getContext('2d'), R = (a, b) => a + Math.random() * (b - a);
   g.scale(res, res);
-  if (kind === 'leaf') {
+  if (kind === 'leaf' && res > 512) leafHD(g, R); else if (kind === 'leaf') {
     g.strokeStyle = '#4a3a20'; for (let i = 0; i < 16; i++) { const a = R(0, 6.28); g.lineWidth = 0.006; g.beginPath(); g.moveTo(0.5, 0.5); g.quadraticCurveTo(0.5 + Math.cos(a) * 0.2, 0.5 + Math.sin(a) * 0.2, 0.5 + Math.cos(a + 0.3) * 0.38, 0.5 + Math.sin(a + 0.3) * 0.38); g.stroke(); }
     for (let i = 0; i < 420; i++) {
       const a = R(0, 6.28), r = Math.sqrt(Math.random()) * 0.42, L = R(0.03, 0.055), t = i / 420; g.save(); g.translate(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r); g.rotate(a + R(-1.1, 1.1));

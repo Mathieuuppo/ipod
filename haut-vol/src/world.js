@@ -26,7 +26,7 @@ vec3 sky(vec3 d){ vec3 c=skyBase(d); if(d.y>.012){ vec2 p=d.xz/(d.y+.13)*vec2(.7
 
 export function buildSky(renderer, scene, q, SKY = SKY0, body = '', pars = '') {
   const dir = SUN, head = `precision highp float; in vec2 vUv; out vec4 o; const vec3 SUN=${glv(dir)}; ${NOISE} ${SKY}`;
-  const W = q ? 3072 : 2048, H = q ? 1024 : 640;
+  const W = [2048, 3072, 3072, 6144][q], H = [640, 1024, 1024, 2048][q];
   const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping });
   // hémisphère visible : v = sinus de l'élévation, étiré près de l'horizon
   let m = quadMat(`${head} void main(){ float a=vUv.x*6.2831853; float y=vUv.y*vUv.y*1.06-.06; y=min(y,1.); float r=sqrt(max(0.,1.-y*y)); o=vec4(sky(vec3(cos(a)*r,y,sin(a)*r)),1.); }`);
@@ -85,42 +85,43 @@ function placeTrees(q) {
       const deep = e - ed, sc = (0.78 + h * 0.62) * (deep < 14 ? 0.82 : 1) * (ring ? 1.45 : 1);
       const t = { x: px, z: pz, y: height(px, pz) - 0.25, s: sc, a, tone, k: kind < 0.32 + 0.35 * S(0.4, 0.62, fbm(px * 0.008, pz * 0.008)) ? 1 : 0, r }; if (!t.k && (r * 7.3) % 1 < 0.24) { t.k = 2; t.s *= 0.95 + ((r * 31.7) % 1) * 0.3; }
       const introPath = px < 0 && px > -430 && Math.abs(pz - 10) < 42;
-      (deep < (q ? 40 : 22) || (introPath && q > 0 && !ring) ? near : far).push(t);
+      (deep < [22, 40, 40, 74][q] || (introPath && q > 0 && !ring) ? near : far).push(t);
     } }
   for (const [x, z, sc] of [[-118, 62, 1.3], [-104, 74, 1], [-126, -58, 1.45], [-178, 48, 1.2], [118, -70, 1.4], [136, -52, 1.1], [150, 60, 1.35], [106, 96, 1.2], [36, -152, 1.3], [-48, -160, 1.15], [-30, 164, 1.4], [62, 158, 1.1], [170, 8, 1.3], [-182, -18, 1.1], [-88, 128, 1.2]]) solo.push({ x, z, y: height(x, z) - 0.2, s: sc, a: R() * 6, tone: R() * 0.6, k: 0, solo: 1 });
   near.push(...solo); return { near, far, all: [...near, ...far] };
 }
 
 // ---------- Arbres ----------
-function treeGeo(kind) {           // tronc, puis touffes orientées dont les normales suivent le volume du houppier
-  const wood = new Geo(), leaf = new Geo(); let s = [41, 77, 59][kind]; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); };
+function treeGeo(kind, q = 0) {           // tronc, puis touffes orientées dont les normales suivent le volume du houppier
+  const hi = q > 2, wood = new Geo(), leaf = new Geo(); wood.det = hi ? 2.2 : 1; let s = [41, 77, 59][kind]; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); };
   const card = (c, w, h, ry, rx, rz, cy, rad) => {
     const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(...c), P = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(e)), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
     for (const i of [0, 1, 2, 0, 2, 3]) { const p = P[i], n = new THREE.Vector3(p.x, (p.y - cy) * 0.9 + rad * 0.25, p.z).normalize(), d = Math.min(1, Math.hypot(p.x, (p.y - cy) * 0.8, p.z) / rad), k = (0.34 + 0.66 * d * d) * (0.72 + 0.28 * Math.min(1, Math.max(0, (p.y - cy) / rad + 0.7))); leaf.vert(p.x, p.y, p.z, n.x, n.y, n.z, ...uv[i], [1, 1, 1], k); }
   };
   if (kind === 2) {              // bouleau élancé, écorce claire
     const B = [2.1, 2.0, 1.85]; wood.cyl([0, 0, 0], [0.1, 6, 0], 0.27, 0.17, 7, { c: B, caps: false, ka: 0.6 }); wood.cyl([0.1, 6, 0], [0, 12, 0.1], 0.17, 0.04, 5, { c: B, caps: false, kb: 0.5 });
-    for (let t = 0; t < 11; t++) { const f = t / 10, y = 3.4 + f * 8.6, r = 2.0 * Math.sin(Math.min(1, f * 1.15 + 0.16) * Math.PI) ** 0.7 + 0.45; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + t * 0.8 + R(-0.3, 0.3), w = R(0.85, 1.25); card([Math.cos(a) * r * 0.62, y + R(-0.4, 0.4), Math.sin(a) * r * 0.62], w, w, a + 1.57 + R(-0.5, 0.5), R(-0.5, 0.7), R(0, 6.28), 7.6, 4.4); } }
+    for (let t = 0; t < 11; t++) { const f = t / 10, y = 3.4 + f * 8.6, r = 2.0 * Math.sin(Math.min(1, f * 1.15 + 0.16) * Math.PI) ** 0.7 + 0.45; for (let i = 0; i < (hi ? 13 : 5); i++) { const a = i * (hi ? 2.4 : 1.2566) + t * 0.8 + R(-0.3, 0.3), w = R(0.85, 1.25) * (hi ? 0.74 : 1), rk = hi ? R(0.35, 0.86) : 0.62; card([Math.cos(a) * r * rk, y + R(-0.4, 0.4), Math.sin(a) * r * rk], w, w, a + 1.57 + R(-0.5, 0.5), R(-0.5, 0.7), R(0, 6.28), 7.6, 4.4); } }
   } else if (!kind) {
     wood.cyl([0, 0, 0], [0.15, 2.4, 0], 0.5, 0.33, 7, { caps: false, ka: 0.7 }); wood.cyl([0.15, 2.4, 0], [0, 7.5, 0.2], 0.33, 0.12, 6, { caps: false, kb: 0.4 });
     for (let i = 0; i < 6; i++) { const a = i * 1.05, y = R(2.6, 4.4); wood.cyl([0.1, y, 0], [Math.cos(a) * 3.1, y + R(1.6, 3), Math.sin(a) * 3.1], 0.17, 0.05, 5, { caps: false, kb: 0.4 }); }
     const lobes = [[0, 7.4, 0, 3.3], [2.2, 6.3, 0.8, 2.5], [-2, 6.0, 1.2, 2.6], [0.4, 5.9, -2.3, 2.5], [-1.2, 8.6, -0.8, 2.1], [1.2, 9.0, 0.6, 1.9]];
-    for (const [x, y, z, r] of lobes) for (let i = 0; i < 9; i++) { const u = R(-0.75, 1), a = R(0, 6.28), q = Math.sqrt(1 - u * u) * r * 0.72; const w = R(1.2, 1.75); card([x + Math.cos(a) * q, y + u * r * 0.7, z + Math.sin(a) * q], w, w, a + 1.57 + R(-0.6, 0.6), R(-0.7, 0.7), R(0, 6.28), 6.6, 4.6); }
+    if (hi) for (let i = 0; i < 26; i++) { const a = R(0, 6.28), y = R(3, 7.6), l = R(1.4, 3), m = [Math.cos(a) * l * 0.5, y + l * 0.25, Math.sin(a) * l * 0.5]; wood.cyl([0.05, y - 0.5, 0.05], m, 0.075, 0.045, 5, { caps: false, kb: 0.6 }); wood.cyl(m, [Math.cos(a + 0.2) * l, y + l * 0.7, Math.sin(a + 0.2) * l], 0.045, 0.015, 4, { caps: false, ka: 0.6, kb: 0.4 }); } if (hi) for (let i = 0; i < 7; i++) { const a = i * 0.9; wood.cyl([Math.cos(a) * 0.3, 0.5, Math.sin(a) * 0.3], [Math.cos(a) * 1.05, -0.12, Math.sin(a) * 1.05], 0.2, 0.05, 6, { caps: false }); }
+    for (const [x, y, z, r] of lobes) for (let i = 0; i < (hi ? 30 : 9); i++) { const u = R(-0.75, 1), a = R(0, 6.28), q = Math.sqrt(1 - u * u) * r * 0.72; const w = R(1.2, 1.75) * (hi ? 0.66 : 1); card([x + Math.cos(a) * q, y + u * r * 0.7, z + Math.sin(a) * q], w, w, a + 1.57 + R(-0.6, 0.6), R(-0.7, 0.7), R(0, 6.28), 6.6, 4.6); }
   } else {
     wood.cyl([0, 0, 0], [0, 11.7, 0], 0.34, 0.03, 6, { caps: false, ka: 0.7, kb: 0.5 });
-    for (let t = 0; t < 9; t++) { const f = t / 8, y = 1.9 + f * 10.6, r = 3.1 * (1 - f) ** 0.85 + 0.35, n = t > 6 ? 4 : 6; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * 0.7 + R(-0.15, 0.15), h = r * 0.62; card([Math.sin(a) * r * 0.5, y - r * 0.12, Math.cos(a) * r * 0.5], r * 0.5, h, a, 1.95 + f * 0.35, 0, y - 1.5, r * 1.3); } }
+    for (let t = 0; t < (hi ? 16 : 9); t++) { const f = t / (hi ? 15 : 8), y = 1.9 + f * 10.6, r = 3.1 * (1 - f) ** 0.85 + 0.35, n = (f > 0.75 ? 4 : 6) * (hi ? 2 : 1); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * 0.7 + R(-0.15, 0.15), h = r * 0.62; card([Math.sin(a) * r * 0.5, y - r * 0.12, Math.cos(a) * r * 0.5], r * 0.5, h, a, 1.95 + f * 0.35, 0, y - 1.5, r * 1.3); } }
   }
   return [wood.build(), leaf.build()];
 }
 const SWAY = `vec3 ip=vec3(instanceMatrix[3]); float sw=sin(uT*1.3+ip.x*.07+ip.z*.05)+.5*sin(uT*2.9+position.x+ip.z); transformed.xz+=vec2(.6,.35)*sw*.012*max(position.y-1.5,0.);`;
 
 function buildTrees(renderer, scene, trees, q, tex) {
-  const maps = [foliageTexture('leaf'), foliageTexture('needle')], imp = [], m4 = new THREE.Matrix4(), e = new THREE.Euler(), v = new THREE.Vector3(), qn = new THREE.Quaternion(), c = new THREE.Color();
+  const maps = [foliageTexture('leaf', q > 2 ? 1536 : 512), foliageTexture('needle', q > 2 ? 1024 : 512)], imp = [], m4 = new THREE.Matrix4(), e = new THREE.Euler(), v = new THREE.Vector3(), qn = new THREE.Quaternion(), c = new THREE.Color();
   const FALL = [[1.02, 0.36, 0.07], [0.80, 0.21, 0.05], [1.05, 0.56, 0.10], [0.92, 0.29, 0.05], [0.60, 0.44, 0.10], [0.36, 0.38, 0.10], [1.10, 0.47, 0.09]];   // orange, rouille, or, olive
   const tint = (t) => { if (t.k === 1) return c.setRGB(0.74 + t.tone * 0.35, 0.62 + t.tone * 0.2, 0.50); const h = ((t.r ?? t.a * 0.13) * 91.7 + t.tone * 3.1) % 1, f = t.k === 2 ? [1.12, 0.66 + h * 0.12, 0.12] : FALL[Math.floor(h * 7)], v = 0.85 + t.tone * 0.45; return c.setRGB(f[0] * v, f[1] * v, f[2] * v); };
   const uT = (s) => { s.uniforms.uT = T; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); };
   for (let k = 0; k < 3; k++) {
-    const [wood, leaf] = treeGeo(k), list = trees.near.filter((t) => t.k === k);
+    const [wood, leaf] = treeGeo(k, q), list = trees.near.filter((t) => t.k === k);
     const lm = new THREE.MeshLambertMaterial({ map: maps[k === 1 ? 1 : 0], vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide });
     lm.onBeforeCompile = (s) => { uT(s);  // normales du volume, et lumière qui traverse le feuillage
       s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),1e-3)+.5,0.,1.); if(diffuseColor.a<=.02) discard;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <opaque_fragment>', `float bk=pow(max(dot(normalize(vViewPosition),-(viewMatrix*vec4(${glv(SUN)},0.)).xyz),0.),3.); outgoingLight+=diffuseColor.rgb*vec3(1.35,.95,.35)*bk*1.4+diffuseColor.rgb*mix(vec3(.17,.12,.06),vec3(.36,.33,.38),normal.y*.5+.5);\n#include <opaque_fragment>`); };
@@ -130,7 +131,7 @@ function buildTrees(renderer, scene, trees, q, tex) {
       im.frustumCulled = false; scene.add(im);
     }
     // silhouette simplifiée des arbres lointains, photographiée une fois depuis le modèle détaillé
-    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-7, 7, 13.6, -0.4, -20, 20), rs = q > 1 ? 512 : 256, rt = new THREE.WebGLRenderTarget(rs * 2, rs, { colorSpace: THREE.SRGBColorSpace });
+    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-7, 7, 13.6, -0.4, -20, 20), rs = [256, 256, 512, 1024][q], rt = new THREE.WebGLRenderTarget(rs * 2, rs, { colorSpace: THREE.SRGBColorSpace });
     const bw = new THREE.Mesh(wood, new THREE.MeshBasicMaterial({ map: tex.bark.map, vertexColors: true })), bl = new THREE.Mesh(leaf, new THREE.MeshBasicMaterial({ map: maps[k === 1 ? 1 : 0], vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }));
     sc.add(bw, bl); const old = renderer.getClearAlpha(); renderer.setClearColor(k ? 0x1c2612 : 0x2c3614, 0); const ac = renderer.autoClear; renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false; rt.scissorTest = true;
     for (let v = 0; v < 2; v++) { bw.rotation.y = bl.rotation.y = v * 1.9; rt.viewport.set(v * rs, 0, rs, rs); rt.scissor.copy(rt.viewport); renderer.setRenderTarget(rt); renderer.render(sc, cam); }   // deux profils par espèce
@@ -150,6 +151,18 @@ function buildTrees(renderer, scene, trees, q, tex) {
         }`.replace(/(#include <[a-z_]+>)/g, '\n$1\n') });
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; scene.add(mesh);
   }
+}
+
+// feuilles mortes emportées par le vent, autour de la caméra
+function leaves(scene, n) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -0.6, 0, 1, -0.6, 0, 1, 0.6, 0, -1, 0.6, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const R = new Float32Array(n * 4); for (let i = 0; i < R.length; i++) R[i] = Math.random(); g.setAttribute('r', new THREE.InstancedBufferAttribute(R, 4)); g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: T, hvNoise: NOISE_U }, vertexShader: `attribute vec4 r; uniform float uT; varying vec2 q; varying vec3 c; varying float l;
+#include <common>
+mat2 R2(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
+void main(){ q=position.xy; vec3 D=vec3(64.,24.,64.), v=vec3(3.2+2.*r.w,-.55-.6*r.x,1.9+r.y); vec3 w=r.xyz*D+v*uT+vec3(sin(uT*1.3+r.w*40.),.4*sin(uT*2.1+r.z*30.),cos(uT*1.1+r.x*40.))*.8; vec3 o=vec3(cameraPosition.x,12.,cameraPosition.z); w=mod(w-o+D*.5,D)-D*.5+o;
+ vec3 p=position*(.045+.04*r.y); vec3 n=vec3(0.,0.,1.); float a=uT*(1.5+3.*r.z)+r.x*20., b=uT*(1.+2.*r.w)+r.y*20.; p.z+=.35*abs(p.x); p.yz=R2(a)*p.yz; n.yz=R2(a)*n.yz; p.xz=R2(b)*p.xz; n.xz=R2(b)*n.xz; float f=smoothstep(32.,24.,length(w.xz-cameraPosition.xz))*smoothstep(.6,2.4,length(w-cameraPosition)); l=(.35+1.5*abs(dot(n,HV_SUN))*cloudShade(w,uT));
+ c=mix(mix(vec3(.62,.15,.02),vec3(.78,.36,.04),r.x),vec3(.36,.10,.03),step(.7,r.w)); gl_Position=projectionMatrix*viewMatrix*vec4(w+p*f,1.); }`, fragmentShader: 'varying vec2 q; varying vec3 c; varying float l; void main(){ float x=q.x*.5+.5; float w=.6*sin(3.1416*pow(x,.8))*(1.-.28*abs(sin(x*15.))); if(abs(q.y)>w) discard; float v=smoothstep(.05,.0,abs(q.y))+.6*smoothstep(.08,0.,abs(fract((x-abs(q.y)*.5)*6.)-.5)); gl_FragColor=vec4(c*l*(1.+.35*v),1.); }' });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; scene.add(o);
 }
 
 // ---------- Terrain ----------
@@ -189,7 +202,8 @@ function terrain(scene, tex, gmap, q) {
 }
 
 // brins d'herbe autour de la caméra, visibles seulement à basse altitude
-export function grassBlades(scene, n) {
+export const BLADES = [2600, 9000, 20000, 130000];
+export function grassBlades(scene, n, q = 0) {
   const g = new THREE.InstancedBufferGeometry(), P = [], U = [], I = []; for (let b = 0; b < 3; b++) { const a = b * 2.1, x = Math.cos(a) * 0.06, z = Math.sin(a) * 0.06, dx = Math.cos(a + 1.2) * 0.028, dz = Math.sin(a + 1.2) * 0.028, o = P.length / 3; P.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + dx * 0.6 + x, 0.55, z + dz * 0.6 + z, x - dx * 0.6 + x, 0.55, z - dz * 0.6 + z, x * 4.5, 1, z * 4.5); U.push(0, 0, 0.55, 0.55, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('h', new THREE.Float32BufferAttribute(U, 1)); g.setIndex(I);
   const R = new Float32Array(n * 3); for (let i = 0; i < R.length; i++) R[i] = Math.random(); g.setAttribute('r', new THREE.InstancedBufferAttribute(R, 3)); g.instanceCount = n; g.userData.n = n;
@@ -199,7 +213,7 @@ export function grassBlades(scene, n) {
 #include <packing>
 #include <fog_pars_vertex>
 ${TURF}
-void main(){ const float D=44.; vec2 b=r.xy*D; vec2 w=uC.xz+mod(b-uC.xz+D*.5,D)-D*.5; float dd=length(w-uC.xz)/(D*.5); float ov=pow(abs(w.x)/${(F.A + 1.5).toFixed(1)},2.4)+pow(abs(w.y)/${(F.B + 1.5).toFixed(1)},2.4), pit=step(ov,1.); vec4 tf=turf(w);
+void main(){ const float D=${q > 2 ? '66.' : '44.'}; vec2 b=r.xy*D; vec2 w=uC.xz+mod(b-uC.xz+D*.5,D)-D*.5; float dd=length(w-uC.xz)/(D*.5); float ov=pow(abs(w.x)/${(F.A + 1.5).toFixed(1)},2.4)+pow(abs(w.y)/${(F.B + 1.5).toFixed(1)},2.4), pit=step(ov,1.); vec4 tf=turf(w);
  // fondu : les brins raccourcissent avec la distance et la hauteur de vue, le sol détaillé prend le relais
  float s=mix(.58,.17,pit)*(.6+r.z*.8)*(1.-smoothstep(.45,1.,dd))*uH*(1.-.9*tf.w*pit); if(w.x<-90.&&abs(w.y)<40.||w.x<-118.||(ov>1.&&ov<${A.index ? '1e9' : '1.75'})) s=0.;
  float a=r.z*40.; vec3 p=position; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; p.xz*=(.65+s)*smoothstep(0.,.09,s); p.y*=s;
@@ -271,8 +285,8 @@ function mountains(scene) {
 
 export function buildWorld(renderer, scene, tex, q) {
   { const w = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); w.needsUpdate = true; GAO.value = w; }
-  const trees = placeTrees(q), gm = groundMap(trees.all, q ? 2048 : 1024);
+  const trees = placeTrees(q), gm = groundMap(trees.all, [1024, 2048, 2048, 4096][q]);
   terrain(scene, tex, gm, q); buildTrees(renderer, scene, trees, q, tex); const water = stream(scene); bridge(scene, tex);
-  mountains(scene); const blades = grassBlades(scene, [2600, 9000, 20000][q]);
+  if (q > 1) leaves(scene, q > 2 ? 1500 : 420); mountains(scene); const blades = grassBlades(scene, BLADES[q], q);
   return { water, blades, counts: { proches: trees.near.length, lointains: trees.far.length } };
 }

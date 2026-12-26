@@ -43,9 +43,15 @@ npm test                          # règles, passes, buts, courses, revanche (No
 node tests/tactile.cjs            # vrais gestes à plusieurs doigts (demande Playwright)
 ```
 
+## Voltigeurs et engins
+
+Tout est sculpté par le code, sans fichier 3D. Les corps, visages, gants, bottes et casques sont décrits en volume (distances signées) puis maillés (`src/sdf.js`, `src/craft.js`). Dix matières fines (cuir, toile, peau, métal, laque…) et les livrées sont peintes au chargement (`src/livery.js`). Capes et écharpes sont un vrai tissu simulé : l'air relatif, les virages, la pesanteur et le corps agissent sur chaque point (`src/cloth.js`). Au vent, les joues tremblent, les cheveux flottent, les yeux clignent et se plissent. Un modèle allégé remplace automatiquement les voltigeurs éloignés.
+
 ## Qualité d'image
 
-Trois niveaux, Bas, Moyen et Élevé, choisis au premier lancement par une mesure de la carte graphique (bouton « Auto » du menu). En jeu, la définition baisse d'abord si la cadence passe sous 53 images/s, puis le niveau ; en dernier recours, l'affichage se cale sur 30 images/s régulières. Choisir un niveau à la main le verrouille, seule la définition s'ajuste encore. La densité du décor est fixée au lancement : recharge la page après avoir choisi un niveau plus élevé.
+Ultra ajoute : textures 2048 et relief creusé (parallaxe), ombres jusqu'à 6144, 130 000 touffes d'herbe, arbres trois fois plus fournis, public détaillé jusqu'à 60 m, feuilles mortes, occlusion et lumière volumétrique renforcées, image calculée plus grande que l'écran. Changer de niveau reconstruit le stade.
+
+Trois niveaux pour tous, Bas, Moyen et Élevé, plus **Ultra** sur ordinateur (réservé aux cartes graphiques puissantes, comme une RTX 3080), choisis au premier lancement par une mesure de la carte graphique (bouton « Auto » du menu). En jeu, la définition baisse d'abord si la cadence passe sous 53 images/s, puis le niveau ; en dernier recours, l'affichage se cale sur 30 images/s régulières. Choisir un niveau à la main le verrouille, seule la définition s'ajuste encore. La densité du décor est fixée au lancement : recharge la page après avoir choisi un niveau plus élevé.
 
 ## Fichiers
 

@@ -42,4 +42,5 @@ node tests/tactile.cjs            # vrais gestes à plusieurs doigts (demande Pl
 - `src/sim.js` : règles, vol, ballon, intelligence artificielle (sans affichage, donc testable seul)
 - `src/main.js` : chargement, caméra, interface, déroulement · `src/input.js` : multitouch · `src/audio.js` : sons synthétisés
 - `src/world.js` : ciel, plaine, forêt, ruisseau · `src/stadium.js` : tribunes, six tours, buts, public · `src/pilots.js` : ailes, voltigeurs, ballon, vent
-- `src/textures.js` : matières calculées sur le GPU · `src/post.js` : occlusion, halo, rayons, étalonnage · `src/geo.js` : constructeur de géométrie
+- `src/shadows.js` : deux cascades d'ombres (CSM), pénombre variable (PCSS), ombres de nuages
+- `src/textures.js` : matières calculées sur le GPU · `src/post.js` : occlusion, ombres de contact, lumière volumétrique, halo, rayons, netteté, étalonnage AgX · `src/geo.js` : constructeur de géométrie

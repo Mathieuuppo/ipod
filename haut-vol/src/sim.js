@@ -2,11 +2,11 @@
 // Repère : x = est, y = haut, z = sud. L'équipe 0 (Cobalt) attaque vers le nord (-z).
 
 export const F = {
-  A: 42, B: 78, N: 2.4,            // ovale de jeu : |x/A|^N + |z/B|^N = 1
-  CEIL: 46, FLOOR: 1.4,
-  GOAL_Z: 56, GOAL_W: 6, GOAL_LO: 4, GOAL_HI: 20, NET: 3.2,
+  A: 54, B: 98, N: 2.4,            // ovale de jeu : |x/A|^N + |z/B|^N = 1
+  CEIL: 54, FLOOR: 1.4,
+  GOAL_Z: 72, GOAL_W: 6, GOAL_LO: 4, GOAL_HI: 20, NET: 3.2,
   BALL_R: 0.45, G: 9,
-  CRUISE: 16.5, VMAX: 36,
+  CRUISE: 17.5, VMAX: 38,
   MATCH: 240, RACES: [55, 150], RACE_MAX: 30, CORRIDOR: 10,
   SPRINT: 1.2, SPRINT_CD: 3.6,
 };
@@ -71,7 +71,7 @@ export class Sim {
     b.prev = { ...b.pos };
   }
   lineup(keepRacers = false) {
-    const spots = [[11, 15, 17], [-11, 19, 17], [0, 12, 53], [0, 13, 33], [15, 17, 30]];
+    const spots = [[14, 16, 22], [-14, 20, 22], [0, 12, F.GOAL_Z - 3], [0, 14, 42], [19, 18, 38]];
     for (const p of this.players) {
       if (keepRacers && this.race && p.slot === SCOUT) continue;
       const s = spots[p.slot], d = p.team === 0 ? 1 : -1;
@@ -93,7 +93,7 @@ export class Sim {
   resetTraining() {
     this.phase = 'play'; this.lineup(); this.control = 0;
     const a = this.players[0], m = this.players[1];
-    a.pos = V(13, 20, 20); m.pos = V(-10, 24, 8);
+    a.pos = V(13, 20, 6); m.pos = V(-10, 24, -8);
     a.prev = { ...a.pos }; m.prev = { ...m.pos };
     this.give(a, true);
   }
@@ -152,7 +152,7 @@ export class Sim {
   }
   shoot(p, target, { error = 1 } = {}) {
     if (this.ball.owner !== p) return false;
-    const from = this.handPos(p), d = dist(from, target), t = Math.max(0.12, d / 39);
+    const from = this.handPos(p), d = dist(from, target), t = Math.max(0.12, d / 41);
     const e = error * (0.15 + Math.max(0, d - 14) * 0.035);
     const to = V(target.x + (this.rand() - 0.5) * 2 * e, target.y + (this.rand() - 0.5) * 2 * e, target.z);
     this.release(V((to.x - from.x) / t, (to.y - from.y) / t + F.G * t / 2, (to.z - from.z) / t), { shot: { from: p, team: p.team, t: 0 } });
@@ -253,9 +253,9 @@ export class Sim {
   startRace() {
     const s = this.rand() < 0.5 ? 1 : -1, r = () => (this.rand() - 0.5) * 6;
     this.race = { t: 0, next: [0, 0], gates: [
-      { pos: V(s * 21 + r() * 0.4, 27 + r() * 0.5, 6 + r()), r: 4.6 },
-      { pos: V(-s * 6 + r(), 10 + r() * 0.3, -14 + r()), r: 4.6 },
-      { pos: V(-s * 20 + r() * 0.4, 33 + r() * 0.5, 14 + r()), r: 4.6 }] };
+      { pos: V(s * 27 + r() * 0.4, 30 + r() * 0.5, 8 + r()), r: 5 },
+      { pos: V(-s * 7 + r(), 11 + r() * 0.3, -18 + r()), r: 5 },
+      { pos: V(-s * 26 + r() * 0.4, 38 + r() * 0.5, 18 + r()), r: 5 }] };
     this.racesDone++; this.emit('race', { gates: this.race.gates });
   }
   stepRace(dt) {
@@ -268,7 +268,7 @@ export class Sim {
         r.next[t]++; this.emit('gate', { team: t, index: r.next[t], pos: g.pos });
         if (r.next[t] === 3) {
           const dir = attackDir(t), side = this.rand() < 0.5 ? 1 : -1;
-          this.corridor = { team: t, t: F.CORRIDOR, a: V(side * 17, 25, -dir * 6), b: V(side * 8.5, 14, dir * (F.GOAL_Z - 13)), r: 6 };
+          this.corridor = { team: t, t: F.CORRIDOR, a: V(side * 21, 27, -dir * 4), b: V(side * 8.5, 14, dir * (F.GOAL_Z - 13)), r: 6 };
           this.race = null; this.emit('corridor', { team: t }); return;
         }
       }
@@ -585,7 +585,7 @@ export class Sim {
       if (dist(p.pos, q) > 26 && this.rand() < 0.01) this.sprint(p);
       return;
     }
-    if (p.slot === SCOUT) q = V(clamp(c.pos.x - side * 14, -24, 24), clamp(c.pos.y + (c.pos.y > 19 ? -5 : 5), 5, 32), dir * Math.min(c.pos.z * dir + 2, F.GOAL_Z - 16)); // appui court
+    if (p.slot === SCOUT) q = V(clamp(c.pos.x - side * 16, -32, 32), clamp(c.pos.y + (c.pos.y > 19 ? -5 : 5), 5, 32), dir * Math.min(c.pos.z * dir + 2, F.GOAL_Z - 16)); // appui court
     else q = V(c.pos.x * 0.45, 14, dir * Math.min(c.pos.z * dir - 22, 14));                                                    // couverture
     this.steer(p, q);
   }
@@ -622,7 +622,7 @@ export class Sim {
     const dir = attackDir(p.team), gz = dir * F.GOAL_Z; p.hold += dt;
     if (p.hold < 0.05) { p.side = Math.sign(p.pos.x) || p.side; p.plan = this.rand() < 0.5 ? 8 : 18; }
     const left = (gz - p.pos.z) * dir;
-    let q = left > 34 ? V(p.side * 15, 19, p.pos.z + dir * 20) : V(p.side * 8, p.plan || 9, gz - dir * 11), near = null, nd = 1e9;
+    let q = left > 34 ? V(p.side * 19, 20, p.pos.z + dir * 20) : V(p.side * 8, p.plan || 9, gz - dir * 11), near = null, nd = 1e9;
     for (const o of this.players) if (o.active && o.team !== p.team && o.slot !== KEEPER) {
       const d = dist(o.pos, p.pos); if (d < nd) { nd = d; near = o; }
     }

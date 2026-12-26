@@ -25,7 +25,7 @@ test('une passe en altitude arrive, passe au-dessus d’un défenseur, ou se fai
 
 test('un but ne compte qu’une seule fois', () => {
   const s = new Sim({ seed: 2 }); s.drain(); away(s, [0]);
-  s.players[0].pos = V(0, 12, -34); s.give(s.players[0], true);
+  s.players[0].pos = V(0, 12, -F.GOAL_Z + 22); s.give(s.players[0], true);
   s.shoot(s.players[0], V(3, 15, -F.GOAL_Z), { error: 0 });
   let goals = 0; run(s, 3, () => { goals += s.drain().filter((e) => e.type === 'goal').length; });
   assert.equal(goals, 1); assert.deepEqual(s.score, [1, 0]);
@@ -38,8 +38,8 @@ test('le ballon doit franchir entièrement la ligne, entre les montants', () => 
   b.pos = V(0, 12, -F.GOAL_Z + 0.3); b.vel = V(0, 0, -10); s.stepBall(DT); s.stepBall(DT); s.stepBall(DT);
   assert.ok(b.pos.z < -F.GOAL_Z + 0 && b.pos.z > -F.GOAL_Z - F.BALL_R); assert.deepEqual(s.score, [0, 0], 'à cheval sur la ligne : rien');
   for (let i = 0; i < 6; i++) s.stepBall(DT); assert.deepEqual(s.score, [1, 0]);
-  const t = new Sim({ seed: 2 }); away(t, []); t.ball.pos = V(8, 12, -54); t.ball.vel = V(0, 0, -20); for (let i = 0; i < 40; i++) t.stepBall(DT); assert.deepEqual(t.score, [0, 0], 'à côté du cadre');
-  t.ball.pos = V(0, 12, -62); t.ball.vel = V(0, 2, 20); for (let i = 0; i < 40; i++) t.stepBall(DT); assert.deepEqual(t.score, [0, 0], 'par derrière');
+  const t = new Sim({ seed: 2 }); away(t, []); t.ball.pos = V(8, 12, -F.GOAL_Z + 2); t.ball.vel = V(0, 0, -20); for (let i = 0; i < 40; i++) t.stepBall(DT); assert.deepEqual(t.score, [0, 0], 'à côté du cadre');
+  t.ball.pos = V(0, 12, -F.GOAL_Z - 6); t.ball.vel = V(0, 2, 20); for (let i = 0; i < 40; i++) t.stepBall(DT); assert.deepEqual(t.score, [0, 0], 'par derrière');
 });
 
 test('après un but, le gardien battu relance (courte ou longue)', () => {
@@ -70,7 +70,7 @@ test('la course ouvre un couloir de vent de dix secondes qui accélère les part
 
 test('piqué puis cabré : la vitesse devient de l’altitude', () => {
   const fly = (dive) => {
-    const s = new Sim({ seed: 1 }); away(s, []); const p = s.players[0]; p.pos = V(20, 38, 60); p.speed = 16;
+    const s = new Sim({ seed: 1 }); away(s, []); const p = s.players[0]; p.pos = V(20, 38, 70); p.speed = 16;
     const seg = (climb, t) => { for (let i = 0; i < t * 60; i++) { p.inp = { turn: 0, climb, throttle: 1 }; s.fly(p, DT, true); } };
     if (dive) seg(-1, 1.4); const v = p.speed, y = p.pos.y; seg(1, 1); return [v, p.pos.y - y];
   };
@@ -110,10 +110,10 @@ test('l’action type : attirer le gardien en bas, servir le second poteau plus 
   let combo = 0, solo = 0, first = 0; const N = 40;
   for (let seed = 1; seed <= N; seed++) for (const pass of [true, false]) {
     const s = new Sim({ seed }); away(s, [0, 1, 5 + KEEPER]); const a = s.players[0], m = s.players[1]; s.drain();
-    a.pos = V(13, 22, -20); a.yaw = 0.12; a.speed = 17; m.pos = V(-10, 21, -26); m.yaw = -0.1; m.speed = 12; s.players[5 + KEEPER].pos = V(1, 13, -52); s.give(a, true);
+    a.pos = V(13, 22, -36); a.yaw = 0.12; a.speed = 17; m.pos = V(-10, 21, -42); m.yaw = -0.1; m.speed = 12; s.players[5 + KEEPER].pos = V(1, 13, -68); s.give(a, true);
     let done = false, goal = false; s.input = { turn: 0, climb: -0.75 };
     run(s, 4.5, () => {
-      if (!done && a.pos.z < -35) { done = true; s.input = { turn: 0, climb: 0 }; if (pass) { assert.ok(s.passTarget()); s.userPass(); s.userShoot(V(-4, 16.5, -F.GOAL_Z)); } else s.userShoot(V(3.5, 8, -F.GOAL_Z)); }
+      if (!done && a.pos.z < -49) { done = true; s.input = { turn: 0, climb: 0 }; if (pass) { assert.ok(s.passTarget()); s.userPass(); s.userShoot(V(-4, 16.5, -F.GOAL_Z)); } else s.userShoot(V(3.5, 8, -F.GOAL_Z)); }
       for (const e of s.drain()) { if (e.type === 'goal' && e.team === 0) goal = true; if (e.type === 'shot' && e.player === m) first++; } return !goal; });
     if (goal) pass ? combo++ : solo++;
   }

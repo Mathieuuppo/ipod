@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Geo, col } from './geo.js';
 import { pbr } from './textures.js';
-import { T } from './world.js';
+import { T, pathZ } from './world.js';
 import { F } from './sim.js';
 
 export const TEAM = [{ name: 'Cobalt', hex: '#1f55d6', deep: '#12327f' }, { name: 'Safran', hex: '#f08a16', deep: '#9c4a08' }];
@@ -23,10 +23,10 @@ function octa(g, r0, r1, y0, y1, o = {}) { g.lathe([[r0, y0], [r1, y1]], 8, { fa
 export function buildStadium(renderer, scene, tex, q) {
   const wood = new Geo(), oak = new Geo(), stone = new Geo(), copper = new Geo(), cloth = new Geo(), metal = new Geo(), seats = [], fans = [];
   wood.color = [0.86, 0.82, 0.8]; metal.rm = [0.35, 0.9]; metal.color = col('#c79a4b');
-  const nb = 82, len = PER / nb;
+  const nb = 104, len = PER / nb;
   const P = (s, d, y) => { const r = rim(s, d); return [r[0], y, r[1]]; };
-  const kind = (s) => { const [x, z] = rim(s); const az = Math.abs(z), ax = Math.abs(x); if (az < 5.4 && x < 0) return 0; if (az < 4.6 && x > 0) return 0; if (Math.abs(az - 23) < 2.6) return 0; if (Math.abs(az - 52) < 4.2 && ax > 24) return 0; if (az > 62 && ax > 12.5 && ax < 18) return 0; return 1; };
-  const rows = (s) => { const [, z] = rim(s), az = Math.abs(z); return az < 49 ? Math.round(8 + 6.5 * Math.cos(az / 49 * Math.PI / 2) ** 1.4) : az > 70 ? 3 : 6; };
+  const kind = (s) => { const [x, z] = rim(s); const az = Math.abs(z), ax = Math.abs(x); if (az < 8.2 && x < 0) return 0; if (az < 7 && x > 0) return 0; if (Math.abs(az - 32) < 2.6) return 0; if (Math.abs(az - 66) < 4.4 && ax > 30) return 0; if (az > 82 && ax > 12.5 && ax < 18) return 0; return 1; };
+  const rows = (s) => { const [, z] = rim(s), az = Math.abs(z); return az < 63 ? Math.round(10 + 7 * Math.cos(az / 63 * Math.PI / 2) ** 1.4) : az > 86 ? 3 : 8; };
 
   for (let i = 0; i < nb; i++) {
     const s0 = i * len, s1 = s0 + len, sm = s0 + len / 2, on = kind(sm), n = rows(sm), prev = kind(sm - len), next = kind(sm + len);
@@ -55,18 +55,25 @@ export function buildStadium(renderer, scene, tex, q) {
     const ry = BASE + 1.0; beam(oak, P(s0, D0 - 0.15, ry), P(s1, D0 - 0.15, ry), 0.16, 0.14); for (let k = 0; k < 3; k++) { const u = s0 + k * len / 3; beam(oak, P(u, D0 - 0.15, BASE), P(u, D0 - 0.15, ry), 0.12); }
     for (let k = 0; k < 2; k++) { const a = s0 + (k + 0.1) * len / 2, b = s0 + (k + 0.9) * len / 2, c = (i * 2 + k) % 2 ? SAF : COB, seg = 5; const at = (u, y, o) => P(u, D0 - 0.46 - o, y);
       for (let j = 0; j < seg; j++) { const u0 = a + (b - a) * j / seg, u1 = a + (b - a) * (j + 1) / seg, f = (t) => Math.sin(t * 9 + i) * 0.07, o0 = f(j / seg), o1 = f((j + 1) / seg), dr = 2.35; cloth.quad(at(u1, ry - dr, o1 + 0.05), at(u0, ry - dr, o0 + 0.05), at(u0, ry + 0.06, 0.02), at(u1, ry + 0.06, 0.02), { col: c, k: [0.8, 0.8, 1, 1] }); cloth.quad(at(u1, ry - dr - 0.28, o1 + 0.06), at(u0, ry - dr - 0.28, o0 + 0.06), at(u0, ry - dr, o0 + 0.05), at(u1, ry - dr, o1 + 0.05), { col: CREAM }); } }
-    if (i % 3 === 0 && n > 5) { const m = P(sm, back, top + 5); beam(oak, P(sm, back, top + 1), m, 0.12); flag(cloth, m, team ? SAF : COB); }
+    // auvent des grandes tribunes : charpente de chêne, couverture de cuivre
+    const roof = Math.abs(z) < 58 && n > 9; if (roof) {
+      const dF = back - 8.6, yB = top + 4.6, yF = top + 6.1, a = P(s0, back + 0.9, yB), b = P(s1, back + 0.9, yB), c = P(s1, dF, yF), d = P(s0, dF, yF);
+      copper.quad(b, a, d, c); wood.quad([a[0], a[1] - 0.12, a[2]], [b[0], b[1] - 0.12, b[2]], [c[0], c[1] - 0.12, c[2]], [d[0], d[1] - 0.12, d[2]], { col: [0.6, 0.55, 0.5] }); beam(oak, P(s0, dF, yF - 0.2), P(s1, dF, yF - 0.2), 0.22, 0.42); beam(oak, P(s0, back - 3.6, yB + 0.55), P(s1, back - 3.6, yB + 0.55), 0.18, 0.26);
+      for (const s of !next ? [s0, s1] : [s0]) { beam(oak, P(s, back, top - 0.4), P(s, back, yB), 0.3); beam(oak, P(s, back + 0.8, yB - 0.2), P(s, dF, yF - 0.25), 0.24, 0.34); beam(oak, P(s, back, top + 1.4), P(s, back - 3.4, yB + 0.4), 0.2); beam(oak, P(s, back, top + 0.2), P(s, back - 6, yB + 0.8), 0.14); }
+      for (let k = 0; k < 6; k++) { const u = s0 + k * len / 6, w = s0 + (k + 1) * len / 6, p = P(u, dF - 0.12, yF - 0.35), r = P(w, dF - 0.12, yF - 0.35), t = P((u + w) / 2, dF - 0.12, yF - 1.25); cloth.quad(p, t, r, r, { col: (k + i) % 2 ? SAF : COB }); }
+    }
+    if (i % 3 === 0 && n > 5) { const ft = roof ? 8.6 : 5, m = P(sm, back, top + ft); beam(oak, P(sm, back, top + (roof ? 4.6 : 1)), m, 0.12); flag(cloth, m, team ? SAF : COB); }
   }
 
   // ---------- Quatre tours de guet ----------
   const socks = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    let best = 0, bd = 1e9; for (let s = 0; s < PER; s += 0.5) { const [x, z] = rim(s); if (Math.sign(x) !== sx || Math.sign(z) !== sz) continue; const d = Math.abs(Math.abs(z) - 52); if (Math.abs(x) > 20 && d < bd) { bd = d; best = s; } }
+    let best = 0, bd = 1e9; for (let s = 0; s < PER; s += 0.5) { const [x, z] = rim(s); if (Math.sign(x) !== sx || Math.sign(z) !== sz) continue; const d = Math.abs(Math.abs(z) - 66); if (Math.abs(x) > 26 && d < bd) { bd = d; best = s; } }
     const [x, z, nx, nz] = rim(best, D0 + 7.2), face = Math.atan2(-nx, -nz); TOWERS.push([x, z]);
     const gs = [wood, oak, stone, copper, cloth, metal]; gs.forEach((g) => g.at(x, 0, z, face));
     octa(stone, 4.5, 4.2, -0.5, 0.7); octa(stone, 3.9, 3.6, 0.7, 5.2); octa(stone, 4.05, 4.05, 5.2, 5.7, { c: [1.15, 1.12, 1.06] }); octa(stone, 0.01, 4.05, 5.72, 5.7);
     stone.box(0, 1.6, 3.62, 1.5, 3, 0.5, { c: [0.12, 0.1, 0.09] });
-    const G = 17.2, V = (r, i, y) => { const a = Math.PI / 8 + i * Math.PI / 4; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, lv = [5.7, 9.4, 13.2, G - 0.3], rr = (y) => 3.0 - (y - 5.7) * 0.045;
+    const G = 19.4, V = (r, i, y) => { const a = Math.PI / 8 + i * Math.PI / 4; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, lv = [5.7, 10.1, 14.6, G - 0.3], rr = (y) => 3.0 - (y - 5.7) * 0.045;
     for (let i = 0; i < 8; i++) {
       oak.beam(V(rr(5.7), i, 5.6), V(rr(G), i, G), 0.36);
       for (let k = 0; k < 3; k++) { const a = lv[k], b = lv[k + 1]; oak.beam(V(rr(a), i, a + 0.15), V(rr(b), i + 1, b), 0.2); oak.beam(V(rr(a), i + 1, a + 0.15), V(rr(b), i, b), 0.2); oak.beam(V(rr(b), i, b), V(rr(b), i + 1, b), 0.26); }
@@ -84,7 +91,7 @@ export function buildStadium(renderer, scene, tex, q) {
   }
 
   // ---------- Tour d'entrée (ouest) ----------
-  { const x = -F.A - D0 - 6.6, gs = [wood, oak, stone, copper, cloth, metal]; gs.forEach((g) => g.at(x, 0, 0, Math.PI / 2)); // face +z local -> +x monde (terrain)
+  { const K = 1.2, x = -F.A - D0 - 6.6 * K, gs = [wood, oak, stone, copper, cloth, metal]; gs.forEach((g) => g.at(x, 0, 0, Math.PI / 2).push(new THREE.Matrix4().makeScale(K, K, K))); // face +z local -> +x monde (terrain)
     const W = 13, D = 10.5, H = 10.5, aw = 3.1, ah = 3.9, N = 14, cy = 4.2;
     for (const s of [-1, 1]) { stone.box(s * (W / 2 + aw) / 2, cy / 2, 0, W / 2 - aw, cy, D, { shade: 0.8 }); stone.box(s * (W / 2 - 0.2), 2.4, 0, 1.6, 4.8, D + 1.2, { shade: 0.75 }); }
     for (let i = 0; i < N; i++) { const a = Math.PI * i / N, b = Math.PI * (i + 1) / N, A = [Math.cos(a) * aw, cy + Math.sin(a) * ah], B = [Math.cos(b) * aw, cy + Math.sin(b) * ah], out = (t) => { const c = Math.cos(t), s = Math.sin(t), k = Math.min(W / 2 / Math.abs(c || 1e-6), (H - cy) / (s || 1e-6)); return [c * k, cy + s * k]; }, O = out(a), Q = out(b);
@@ -97,27 +104,27 @@ export function buildStadium(renderer, scene, tex, q) {
     const y0 = H + 0.45, h = 4.4; wood.box(0, y0 + 0.1, 0, W - 0.6, 0.2, D - 0.4); for (const sx of [-1, 1]) for (const sz of [-1, 1]) oak.beam([sx * 5.9, y0, sz * 4.8], [sx * 5.9, y0 + h + 9, sz * 4.8], 0.5);
     for (const u of [-2, 2]) oak.beam([u, y0, 4.8], [u, y0 + h, 4.8], 0.3); wood.box(0, y0 + 0.6, 4.75, 11.6, 1.1, 0.22, { c: [1.2, 1.1, 1] }); oak.box(0, y0 + 1.2, 4.95, 12, 0.14, 0.6); wood.box(0, y0 + h - 0.35, 4.75, 11.6, 0.8, 0.22, { c: [1.2, 1.1, 1] });
     wood.box(0, y0 + h / 2, -4.7, 11.6, h, 0.2, { c: [1.3, 1.05, 0.8] }); for (const s of [-1, 1]) { wood.box(s * 5.8, y0 + 0.6, 0, 0.2, 1.2, 9.2); wood.box(s * 5.8, y0 + h - 0.3, 0, 0.2, 0.8, 9.2); oak.beam([s * 5.8, y0, 0], [s * 5.8, y0 + h, 0], 0.3); }
-    oak.box(0, y0 + 0.95, 3.6, 8.5, 0.12, 1.3, { c: [1.4, 1.3, 1.1] }); for (const u of [-2.4, 0, 2.4]) { fans.push([x + 2.7, y0 + 0.2, -u, Math.PI / 2, 2]); metal.cyl([u, y0 + 1, 4], [u, y0 + 1.5, 3.7], 0.05, 0.09, 6); }
+    oak.box(0, y0 + 0.95, 3.6, 8.5, 0.12, 1.3, { c: [1.4, 1.3, 1.1] }); for (const u of [-2.4, 0, 2.4]) { fans.push([x + 2.7 * K, (y0 + 0.2) * K, -u * K, Math.PI / 2, 2]); metal.cyl([u, y0 + 1, 4], [u, y0 + 1.5, 3.7], 0.05, 0.09, 6); }
     metal.rm = [0.6, 0]; metal.color = col('#ffcf87'); for (const u of [-3, 3]) metal.ball(u, y0 + 3.2, 1, 0.28); metal.rm = [0.35, 0.9]; metal.color = col('#c79a4b');
     wood.box(0, y0 + h + 0.1, 0, W + 0.2, 0.3, D + 0.2); const y1 = y0 + h + 0.2;
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, w = k % 2 ? 4.8 : 5.9, d = k % 2 ? 5.9 : 4.8; for (const g of [oak, wood, cloth]) g.at(0, 0, 0, a); wood.box(0, y1 + 1.7, d - 0.25, w * 2, 3.4, 0.2, { c: [1.05, 0.95, 0.85] }); oak.beam([-w, y1 + 3.4, d], [w, y1 + 3.4, d], 0.34); oak.beam([-w, y1 + 0.2, d], [w, y1 + 3.3, d], 0.2); oak.beam([w, y1 + 0.2, d], [-w, y1 + 3.3, d], 0.2); for (let i = 0; i < 5; i++) oak.beam([-w + i * w / 2, y1 + 3.4, d], [-w + i * w / 2, y1 + 5.4, d], 0.22); oak.beam([-w, y1 + 4.4, d], [w, y1 + 4.4, d], 0.14); for (const u of [-1, 1]) cloth.quad([u * w * 0.5 - 1.1, y1 - 3.2 + (k % 2 ? 0 : 4), d + 0.4], [u * w * 0.5 + 1.1, y1 - 3.2 + (k % 2 ? 0 : 4), d + 0.4], [u * w * 0.5 + 1.1, y1 + 3.3, d + 0.24], [u * w * 0.5 - 1.1, y1 + 3.3, d + 0.24], { col: u > 0 ? SAF : COB }); for (const g of [oak, wood, cloth]) g.pop(); }
-    copper.at(0, 0, 0, Math.PI / 4).lathe([[9.9, y1 + 5.2], [9.7, y1 + 5.4], [6, y1 + 7.6], [3, y1 + 11], [0.4, y1 + 15]], 4, { facet: true, a0: 0, sx: 1, sz: 1 }).pop(); wood.at(0, 0, 0, Math.PI / 4).lathe([[0.01, y1 + 5.6], [9.7, y1 + 5.2]], 4, { facet: true, c: [0.42, 0.4, 0.38] }).pop(); metal.ball(0, y1 + 15.4, 0, 0.5); metal.cyl([0, y1 + 15, 0], [0, y1 + 20, 0], 0.1, 0.06, 6); flag(cloth, [0, y1 + 20, 0], CREAM, 1.8); gs.forEach((g) => g.pop());
-    for (const [px, pz, a] of [[-58, 1, 1.5], [-60, -1.2, 1.7], [-64, 0.4, -1.5], [-53, 1.4, 1.4], [-49.5, -1.3, 1.6], [-71, 1.2, 1.4], [-77, -0.6, -1.6], [-84, 0.8, 1.5], [-92, 1.2, 1.3]]) fans.push([px, 0.02, pz + (px < -62 ? 24 * Math.sin((px + 62) * 0.0165) * Math.min(1, -(px + 62) / 60) ** 2 : 0), a, 2]);
+    copper.at(0, 0, 0, Math.PI / 4).lathe([[9.9, y1 + 5.2], [9.7, y1 + 5.4], [6, y1 + 7.6], [3, y1 + 11], [0.4, y1 + 15]], 4, { facet: true, a0: 0, sx: 1, sz: 1 }).pop(); wood.at(0, 0, 0, Math.PI / 4).lathe([[0.01, y1 + 5.6], [9.7, y1 + 5.2]], 4, { facet: true, c: [0.42, 0.4, 0.38] }).pop(); metal.ball(0, y1 + 15.4, 0, 0.5); metal.cyl([0, y1 + 15, 0], [0, y1 + 20, 0], 0.1, 0.06, 6); flag(cloth, [0, y1 + 20, 0], CREAM, 1.8); gs.forEach((g) => g.pop().pop());
+    for (const [px, pz, a] of [[-58, 1, 1.5], [-60, -1.2, 1.7], [-64, 0.4, -1.5], [-53, 1.4, 1.4], [-49.5, -1.3, 1.6], [-71, 1.2, 1.4], [-77, -0.6, -1.6], [-84, 0.8, 1.5], [-92, 1.2, 1.3]]) fans.push([px - 14, 0.02, pz + pathZ(px - 14), a, 2]);
   }
 
   // ---------- Tour du score (est) ----------
-  const SX = F.A + D0 + 6.2, panels = []; let bell;
-  { const gs = [wood, oak, stone, copper, cloth, metal]; gs.forEach((g) => g.at(SX, 0, 0, -Math.PI / 2)); const W = 9.4, D = 6.6; // face +z local -> -x monde
+  const KS = 1.25, SX = F.A + D0 + 6.2 * KS, panels = []; let bell;
+  { const gs = [wood, oak, stone, copper, cloth, metal]; gs.forEach((g) => g.at(SX, 0, 0, -Math.PI / 2).push(new THREE.Matrix4().makeScale(KS, KS, KS))); const W = 9.4, D = 6.6; // face +z local -> -x monde
     stone.box(0, 3, 0, W + 1.4, 6, D + 1.4, { shade: 0.75 }); stone.box(0, 6.1, 0, W + 2, 0.5, D + 2, { c: [1.2, 1.16, 1.08] }); stone.box(0, 9, 0, W - 0.4, 6, D - 0.4); stone.box(0, 1.6, (D + 1.4) / 2, 1.7, 3.2, 0.2, { c: [0.12, 0.1, 0.09] });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) oak.beam([sx * W / 2, 6, sz * D / 2], [sx * W / 2, 35, sz * D / 2], 0.6);
     wood.box(0, 20.5, 0, W - 0.5, 17.4, D - 0.5, { c: [0.8, 0.75, 0.7] });
     for (const y of [12, 20.4, 28.9]) { oak.box(0, y, 0, W + 0.9, 0.5, D + 0.9); } for (const s of [-1, 1]) for (const y of [12.2, 20.6]) { oak.beam([s * W / 2, y, -D / 2], [s * W / 2, y + 8, D / 2], 0.24); oak.beam([s * W / 2, y, D / 2], [s * W / 2, y + 8, -D / 2], 0.24); }
     for (const [i, y] of [[0, 24.7], [1, 16.3]]) { cloth.box(0, y, D / 2 + 0.12, W - 0.1, 7.9, 0.12, { c: i ? SAF : COB }); oak.box(0, y, D / 2 + 0.2, W - 1.1, 7.0, 0.1, { c: [0.3, 0.28, 0.26] }); }
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, w = k % 2 ? D / 2 : W / 2, d = k % 2 ? W / 2 : D / 2; oak.at(0, 0, 0, a); oak.beam([-w, 30.4, d], [w, 30.4, d], 0.18); oak.beam([-w, 34.8, d], [w, 34.8, d], 0.4); oak.beam([-w, 33, d], [-w + 1.8, 34.8, d], 0.2); oak.beam([w, 33, d], [w - 1.8, 34.8, d], 0.2); oak.pop(); }
-    oak.beam([-W / 2, 34.4, 0], [W / 2, 34.4, 0], 0.4); copper.push(new THREE.Matrix4().makeScale(1.12, 1, 0.86)).at(0, 0, 0, Math.PI / 4).lathe([[7.6, 34.9], [7.4, 35.1], [4.2, 37.4], [1.9, 41], [0.25, 46.5]], 4, { facet: true }).pop().pop(); wood.at(0, 0, 0, Math.PI / 4).lathe([[0.01, 35.2], [6.2, 34.95]], 4, { facet: true, c: [0.42, 0.4, 0.38] }).pop(); metal.ball(0, 46.8, 0, 0.45); metal.cyl([0, 46.4, 0], [0, 50, 0], 0.09, 0.05, 6); gs.forEach((g) => g.pop());
+    oak.beam([-W / 2, 34.4, 0], [W / 2, 34.4, 0], 0.4); copper.push(new THREE.Matrix4().makeScale(1.12, 1, 0.86)).at(0, 0, 0, Math.PI / 4).lathe([[7.6, 34.9], [7.4, 35.1], [4.2, 37.4], [1.9, 41], [0.25, 46.5]], 4, { facet: true }).pop().pop(); wood.at(0, 0, 0, Math.PI / 4).lathe([[0.01, 35.2], [6.2, 34.95]], 4, { facet: true, c: [0.42, 0.4, 0.38] }).pop(); metal.ball(0, 46.8, 0, 0.45); metal.cyl([0, 46.4, 0], [0, 50, 0], 0.09, 0.05, 6); gs.forEach((g) => g.pop().pop());
     const bg = new Geo(); bg.rm = [0.3, 0.95]; bg.color = col('#d59a3c'); bg.lathe([[1.42, -2.5], [1.5, -2.4], [1.22, -1.9], [0.98, -1.1], [0.82, -0.5], [0.45, -0.15], [0.01, -0.05]], 20); bg.lathe([[0.01, -0.4], [0.75, -0.6], [0.9, -1.2], [1.3, -2.4]].reverse().map(([r, y]) => [r, y]), 16, { c: col('#5a3a16') }); bg.ball(0, -2.3, 0, 0.26); bg.cyl([0, -2.3, 0], [0, -0.3, 0], 0.05, 0.05, 6);
-    bell = new THREE.Mesh(bg.build(), pbr(null, { vertexRM: true, side: THREE.DoubleSide })); bell.position.set(SX, 34.1, 0); bell.castShadow = true; scene.add(bell);
-    for (const [i, y] of [[0, 24.7], [1, 16.3]]) panels.push(flapPanel(scene, i, SX - D / 2 - 0.42, y));
+    bell = new THREE.Mesh(bg.build(), pbr(null, { vertexRM: true, side: THREE.DoubleSide })); bell.position.set(SX, 34.1 * KS, 0); bell.scale.setScalar(KS); bell.castShadow = true; scene.add(bell);
+    for (const [i, y] of [[0, 24.7], [1, 16.3]]) panels.push(flapPanel(scene, i, SX - (D / 2 + 0.42) * KS, y * KS, KS));
   }
 
   // ---------- Buts ----------
@@ -159,13 +166,13 @@ function net(scene, s) {             // filet : cordage dessiné par le shader, 
 }
 
 // ---------- Panneaux du score : volets qui pivotent en cascade ----------
-function flapPanel(scene, team, x, y) {
+function flapPanel(scene, team, x, y, k = 1) {
   const N = 14, W = 7.9, H = 6.7, paint = (n) => { const c = document.createElement('canvas'); c.width = 512; c.height = 434; const g = c.getContext('2d'); g.fillStyle = '#15181c'; g.fillRect(0, 0, 512, 434); for (let i = 0; i < N; i++) { const k = 434 / N, l = g.createLinearGradient(0, i * k, 0, (i + 1) * k); l.addColorStop(0, 'rgba(255,255,255,.12)'); l.addColorStop(0.2, 'rgba(255,255,255,.03)'); l.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = l; g.fillRect(0, i * k, 512, k); } g.fillStyle = TEAM[team].hex; g.fillRect(0, 0, 512, 434 / N * 1); g.fillRect(0, 434 - 434 / N, 512, 434 / N); g.fillStyle = '#fbf7ea'; g.font = '800 400px "Barlow Condensed","Arial Narrow",Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 256, 232, 480); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const p = [], u = [], c = [], sd = []; for (let i = 0; i < N; i++) { const h = H / N, y0 = H / 2 - (i + 1) * h, y1 = y0 + h * 0.96, cy = y0 + h / 2; for (const b of [0, 1]) for (const [a, e] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const px = (a - 0.5) * W, py = e ? y1 : y0; p.push(px, b ? 2 * cy - py : py, b ? -0.03 : 0.03); u.push(a, 1 - (i + 1 - e) / N); c.push(cy, i / N); sd.push(b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('ci', new THREE.Float32BufferAttribute(c, 2)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1));
   const U = { A: { value: paint(0) }, B: { value: null }, k: { value: 0 } }; U.B.value = U.A.value;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: U, vertexShader: `attribute vec2 ci; attribute float sd; uniform float k; varying vec2 vUv; varying float vS,vL; void main(){ vUv=uv; vS=sd; float a=3.14159265*smoothstep(0.,1.,clamp(k*1.9-ci.y*.9,0.,1.)); vec3 p=position; float y=p.y-ci.x; p.y=ci.x+y*cos(a)-p.z*sin(a); p.z=y*sin(a)+p.z*cos(a); vL=.55+.45*abs(cos(a)); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`, fragmentShader: `uniform sampler2D A,B; varying vec2 vUv; varying float vS,vL; void main(){ vec3 c=(vS>.5?texture2D(B,vUv):texture2D(A,vUv)).rgb; gl_FragColor=vec4(c*1.35*vL,1.); }` }));
-  m.position.set(x, y, 0); m.rotation.y = -Math.PI / 2; scene.add(m); let cur = 0, run = false;
+  m.position.set(x, y, 0); m.rotation.y = -Math.PI / 2; m.scale.setScalar(k); scene.add(m); let cur = 0, run = false;
   return { update(dt) { if (!run) return; U.k.value = Math.min(1, U.k.value + dt / 1.5); if (U.k.value >= 1) { if (U.A.value !== U.B.value) U.A.value.dispose(); U.A.value = U.B.value; U.k.value = 0; run = false; } },
     set(n, anim) { if (n === cur && !run) return; cur = n; const t = paint(n); if (run && U.A.value !== U.B.value) U.A.value.dispose(); if (run) U.A.value = U.B.value; if (anim) { U.B.value = t; U.k.value = 0; run = true; } else { U.A.value = U.B.value = t; U.k.value = 0; run = false; } } };
 }
@@ -175,7 +182,7 @@ function buildCrowd(scene, seats, fans, q) {
   const g = new Geo(), W = [1, 1, 1]; g.rm = [0, 0]; g.lathe([[0.24, 0.45], [0.26, 1.06], [0.09, 1.3]], 5, { c: W, sz: 0.72 }); g.rm = [1, 0]; g.ball(0, 1.46, 0.02, 0.15, 0.19, 0.16, 5, 3, { c: W }); g.rm = [2, 0]; g.lathe([[0.18, 1.47], [0.01, 1.69]], 5, { c: W }); g.rm = [3, 0]; g.box(-0.1, 0.42, 0.24, 0.17, 0.16, 0.46, { skip: 'bn' }); g.box(0.1, 0.42, 0.24, 0.17, 0.16, 0.46, { skip: 'bn' }); g.box(0, 0.2, 0.42, 0.34, 0.4, 0.13, { skip: 'btn' });
   for (const s of [-1, 1]) { g.rm = [0, 1]; g.cyl([s * 0.27, 1.12, 0], [s * 0.36, 0.72, 0.12], 0.07, 0.055, 4, { caps: false }); g.rm = [1, 1]; g.cyl([s * 0.36, 0.72, 0.12], [s * 0.25, 0.5, 0.3], 0.052, 0.045, 4, { caps: false }); }
   let s = 99; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; const pick = seats.filter(() => R() < 0.86); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
-  const list = [...fans, ...pick].slice(0, [1000, 1900, 2900][q]), geo = g.build(), n = list.length, A = new Float32Array(n * 4), S = new Float32Array(n * 3); const mat = new THREE.MeshLambertMaterial();
+  const list = [...fans, ...pick].slice(0, [1100, 2300, 4200][q]), geo = g.build(), n = list.length, A = new Float32Array(n * 4), S = new Float32Array(n * 3); const mat = new THREE.MeshLambertMaterial();
   const mesh = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), pal = ['#d9cdb4', '#6d5238', '#7f8a5a', '#a8452f', '#4b5560', '#c9a65a', '#efe6d2', '#36404f'], skin = ['#f0c6a0', '#d9a07a', '#a86d47', '#6f4429', '#e8b48c'];
   list.forEach((f, i) => { const k = 0.93 + R() * 0.16, stand = i < fans.length ? 0.32 : R() < 0.12 ? 0.3 : 0; m4.compose(new THREE.Vector3(f[0], f[1] + stand, f[2]), qn.setFromAxisAngle(up, f[3] + (R() - 0.5) * 0.35), new THREE.Vector3(k, k, k)); mesh.setMatrixAt(i, m4); if (f[4] < 2 && R() < 0.42) c.set(TEAM[f[4]].hex).lerp(new THREE.Color('#8a7a66'), 0.12 + R() * 0.3).multiplyScalar(0.7 + R() * 0.45); else c.set(pal[Math.floor(R() * pal.length)]); mesh.setColorAt(i, c); A.set([R(), f[4], stand ? 1 : 0, R()], i * 4); c.set(skin[Math.floor(R() * 5)]); S.set([c.r, c.g, c.b], i * 3); });
   geo.setAttribute('ia', new THREE.InstancedBufferAttribute(A, 4)); geo.setAttribute('is', new THREE.InstancedBufferAttribute(S, 3)); const ex = { value: new THREE.Vector2(0.05, 0.05) };

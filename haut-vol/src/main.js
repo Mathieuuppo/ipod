@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Sim, F, KEEPER, attackDir, clamp, dist } from './sim.js';
 import { bakeMaterials } from './textures.js';
-import { buildSky, buildWorld, SUN, SUN_COLOR, T } from './world.js';
+import { installShadows, Sun } from './shadows.js';
+import { buildSky, buildWorld, SUN, SUN_COLOR, sunGLSL, T } from './world.js';
 import { buildStadium } from './stadium.js';
 import { buildPilots, buildBall, buildWind } from './pilots.js';
 import { Post } from './post.js';
@@ -18,18 +19,18 @@ let renderer, scene, camera, post, world, stadium, pilots, ball, wind, sun, inpu
 const step = async (pc, msg) => { $('bar').firstElementChild.style.width = pc + '%'; $('loadT').textContent = msg; await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); }); };
 
 async function boot() {
-  layout(); await step(12, 'Mise en place du rendu');
-  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('Le téléphone a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
+  installShadows(q, sunGLSL); layout(); await step(12, 'Mise en place du rendu');
+  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('Le téléphone a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, 'Taille du bois et de la pierre'); const tex = bakeMaterials(renderer, q ? 1 : 0.5);
-  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 0.95;
-  sun = new THREE.DirectionalLight(SUN_COLOR, 5.2); sun.position.copy(SUN).multiplyScalar(260).add(new THREE.Vector3(14, 0, 0)); sun.target.position.set(14, 0, 0); sun.castShadow = true; const s = sun.shadow; s.mapSize.setScalar(q > 1 ? 4096 : 2048); Object.assign(s.camera, { left: -118, right: 118, top: 78, bottom: -72, near: 90, far: 440 }); s.bias = -0.0006; s.normalBias = 0.09; s.radius = 2.2; scene.add(sun, sun.target); scene.add(new THREE.HemisphereLight(0x8fb4e0, 0x7f8a3a, 0.75));
+  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 0.74;
+  sun = new Sun(scene, SUN, SUN_COLOR, 5.2, q); scene.add(new THREE.HemisphereLight(0x8fb4e0, 0x7f8a3a, 0.75));
   await step(52, 'La forêt pousse'); world = buildWorld(renderer, scene, tex, q); await step(70, 'Montage des tribunes'); try { await Promise.race([Promise.all([document.fonts.load('800 40px "Barlow Condensed"', '0123456789'), document.fonts.load('600 20px "Barlow Condensed"')]), new Promise((r) => setTimeout(r, 1500))]); } catch { /* police de secours */ }
   stadium = buildStadium(renderer, scene, tex, q); await step(84, 'Les voltigeurs s’échauffent'); pilots = buildPilots(scene, tex); ball = buildBall(scene); wind = buildWind(scene); post = new Post(renderer, q ? 4 : 2);
   sim = new Sim({ human: false }); setQuality(q); bindUI(); layout(); await step(94, 'Derniers réglages'); renderer.compile(scene, camera); mode = 'menu'; frame(performance.now()); await step(100, ''); window.HV_READY = true; $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 750); $('menu').hidden = false;
 }
 
 function setQuality(n) {
-  q = n; store.set('q', n); baseDpr = Math.min(window.devicePixelRatio || 1, [1.25, 1.75, 2][n]); scale = 1; if (post) { post.useAO = n > 0; } stadium.crowd.mesh.count = Math.min(stadium.crowd.count, [900, 1900, 2900][n]);
+  q = n; store.set('q', n); baseDpr = Math.min(window.devicePixelRatio || 1, [1.25, 1.75, 2][n]); scale = 1; if (post) { post.useAO = n > 0; } if (post) post.volOn = n > 1; sun.setNear(n > 0); weak = 0; stadium.crowd.mesh.count = Math.min(stadium.crowd.count, [1100, 2300, 4200][n]);
   document.querySelectorAll('#qual button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.q === n))); resize();
 }
 function layout() {                 // portrait : invitation ; écran verrouillé : la scène pivote d'un quart de tour
@@ -91,17 +92,17 @@ function finish() { const [a, b] = sim.score; show('end'); $('endT').textContent
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), tmp = V3(), look = V3(), want = V3(), wq = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = V3(0, 1, 0);
 let shake = 0, goalAt = null, aimBase = null, aimPoint = null, aimK = 0, bound = 0;
 const cam = { yaw: 0, pitch: 0, roll: 0, fov: 62, t: 1, dur: 0.35, p0: V3(), q0: new THREE.Quaternion(), f0: 62, cut: true, id: -1, from(d = 0.4) { this.p0.copy(camera.position); this.q0.copy(camera.quaternion); this.f0 = camera.fov; this.t = 0; this.dur = d; this.id = -1; } };
-const INTRO = new THREE.CatmullRomCurve3([[-440, 62, 44], [-370, 47, 38], [-300, 40, 20], [-232, 33, 6], [-176, 27, 14], [-118, 26, 38], [-78, 33, 66], [-28, 38, 78], [10, 27, 52], [11, 18.5, 26]].map((p) => V3(...p))), ILOOK = new THREE.CatmullRomCurve3([[-300, 40, 24], [-220, 32, 10], [-150, 22, 4], [-90, 16, 0], [-60, 15, 0], [-30, 14, -8], [0, 13, -14], [8, 13, -26], [8, 13, -40], [10, 14.5, -20]].map((p) => V3(...p)));
+const INTRO = new THREE.CatmullRomCurve3([[-440, 62, 44], [-370, 47, 38], [-300, 40, 20], [-232, 33, 6], [-176, 27, 14], [-126, 30, 48], [-94, 41, 84], [-36, 47, 100], [12, 32, 68], [14, 18.5, 31]].map((p) => V3(...p))), ILOOK = new THREE.CatmullRomCurve3([[-300, 40, 24], [-220, 32, 10], [-150, 22, 4], [-90, 16, 0], [-60, 15, 0], [-30, 14, -8], [0, 13, -14], [8, 13, -26], [8, 13, -40], [14, 15, -20]].map((p) => V3(...p)));
 const INTRO_T = 13;
 function setLook(p, l, roll = 0) { want.copy(p); m4.lookAt(p, l, UP); wq.setFromRotationMatrix(m4); if (roll) wq.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), roll)); }
 
 function moveCamera(dt) {
   let fov = 62, target = null;
-  if (mode === 'menu' || mode === 'end') { const a = T.value * 0.045 + 2.55; setLook(V3(Math.cos(a) * 92, 40 + Math.sin(a * 2) * 9, Math.sin(a) * 118), V3(0, 9, 0)); fov = 50; if (mode === 'menu') { cam.t = 1; } }
+  if (mode === 'menu' || mode === 'end') { const a = T.value * 0.045 + 2.55; setLook(V3(Math.cos(a) * 114, 50 + Math.sin(a * 2) * 9, Math.sin(a) * 144), V3(0, 9, 0)); fov = 50; if (mode === 'menu') { cam.t = 1; } }
   else if (mode === 'intro') { const u = Math.min(1, introT / INTRO_T), e = u < 0.5 ? u * (0.86 + 0.28 * u) : 1 - (1 - u) * (1 - u) * 2 * 0.0 - (1 - u) * (0.86 + 0.28 * (1 - u)); const p = INTRO.getPoint(clamp(e, 0, 1)), l = ILOOK.getPoint(clamp(e, 0, 1)); p.y = Math.max(p.y, 4); setLook(p, l); fov = 58; cam.t = 1; }
   else if (sim.phase === 'goal' && goalAt) {
     const e = 3.4 - sim.phaseT, s = Math.sign(goalAt.z); if (e < 1.5 || sim.training) { const r = goalAt.by ? pilots.rigs[goalAt.by.id].root.position : null; setLook(V3(goalAt.x * 0.4 + 8, goalAt.y * 0.6 + 7, (F.GOAL_Z - 17 + e * 1.5) * s), r ? look.set(goalAt.x, goalAt.y, goalAt.z).lerp(r, 0.18) : V3(goalAt.x, goalAt.y, goalAt.z)); fov = 58; }
-    else { if (cam.stage !== 'tour') { cam.stage = 'tour'; cam.from(0.01); } setLook(V3(6 + e * 1.6, 23.5, 11 - e * 1.6), V3(52, 24.5, 0)); fov = 44; }
+    else { if (cam.stage !== 'tour') { cam.stage = 'tour'; cam.from(0.01); } setLook(V3(6 + e * 1.6, 29, 13 - e * 1.6), V3(F.A + 10, 31, 0)); fov = 44; }
   } else {
     cam.stage = ''; const p = sim.me, r = pilots.rigs[p.id], pos = r.root.position, yaw = r.root.rotation.y, pit = r.root.rotation.x, keep = p.slot === KEEPER, has = sim.ball.owner === p; let ty = yaw;
     if (!has && !keep) { const b = ball.mesh.position, d = Math.atan2(Math.sin(Math.atan2(-(b.x - pos.x), -(b.z - pos.z)) - yaw), Math.cos(Math.atan2(-(b.x - pos.x), -(b.z - pos.z)) - yaw)); if (Math.abs(d) < 1.5) ty = yaw + clamp(d, -0.32, 0.32); }
@@ -110,7 +111,7 @@ function moveCamera(dt) {
     aimK += ((input.aim && aimPoint ? 1 : 0) - aimK) * Math.min(1, dt * 7); let cy = cam.yaw, cp = cam.pitch;
     if (aimK > 0.01 && aimPoint) { const dx = aimPoint.x * 0.35 - pos.x, dy = 12 + (aimPoint.y - 12) * 0.3 - pos.y, dz = aimPoint.z - pos.z, a = Math.atan2(-dx, -dz), w = aimK * 0.8; cy += Math.atan2(Math.sin(a - cy), Math.cos(a - cy)) * w; cp += (Math.atan2(dy, Math.hypot(dx, dz)) - cp) * w; }
     const D = (keep ? 8.4 : 7.6) - aimK * 1.2, c = Math.cos(cp), fx = -Math.sin(cy) * c, fy = Math.sin(cp), fz = -Math.cos(cy) * c, rx = Math.cos(cy), rz = -Math.sin(cy); target = V3(pos.x - fx * D + rx * (0.75 + aimK * 0.7), Math.max(0.9, pos.y - fy * D * 0.85 + 2.45), pos.z - fz * D + rz * (0.75 + aimK * 0.7));
-    if (keep) target.x = clamp(target.x, -4.6, 4.6); const f = (Math.abs(target.x) / (F.A + 1.2)) ** F.N + (Math.abs(target.z) / (F.B + 1.2)) ** F.N; if (f > 1 && target.y < 17) { const s = f ** (-1 / F.N); target.x *= s; target.z *= s; }
+    if (keep) target.x = clamp(target.x, -4.6, 4.6); const f = (Math.abs(target.x) / (F.A + 1.2)) ** F.N + (Math.abs(target.z) / (F.B + 1.2)) ** F.N; if (f > 1 && target.y < 27) { const s = f ** (-1 / F.N); target.x *= s; target.z *= s; }
     look.set(pos.x + fx * 14 + rx * 0.4, pos.y + fy * 14 + 1.0, pos.z + fz * 14 + rz * 0.4); setLook(target, look, cam.roll); fov = 60 + clamp((p.speed - 15) / 20, 0, 1) * 15 + p.inWind * 5 - aimK * 9;
   }
   if (cam.cut) { cam.t = 1; cam.cut = false; cam.fov = fov; } cam.fov += (fov - cam.fov) * Math.min(1, dt * 4.5); cam.t = Math.min(1, cam.t + dt / cam.dur); const e = cam.t * cam.t * (3 - 2 * cam.t);
@@ -142,7 +143,7 @@ function hud(dt, target, target2) {
 }
 
 // ---------- Boucle ----------
-let last = 0, acc = 0, slow = 0, fast = 0, frames = 0, shadowTick = 0; const DT = 1 / 60;
+let last = 0, acc = 0, slow = 0, fast = 0, weak = 0, frames = 0; const DT = 1 / 60;
 function frame(now) {
   requestAnimationFrame(frame); if (mode === 'load') return; const raw = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if ($('turn').style.display === 'flex') return; const run = !paused, dt = run ? raw : 0; if (!run && frames++ % 6) return;
   tick(dt); adapt(raw);
@@ -158,12 +159,13 @@ function draw(k, dt) {
   pilots.update(sim, k, dt, t1, camera.position, sim.phase === 'goal' ? 7 : 0); ball.update(sim, k, dt, camera.position, pilots.trails, pilots.rigs); moveCamera(dt); pilots.trails.flush(camera.position); wind.update(sim, dt, sim.scoutMode); stadium.update(dt);
   stadium.nets[1].material.uniforms.op.value = human && me.id === KEEPER ? 0.16 : 1; stadium.nets[0].material.uniforms.op.value = 1; if (world.blades) { world.blades.visible = camera.position.y < 13; world.blades.material.uniforms.uC.value.copy(camera.position); }
   if (sim.queuedShot === undefined) sim.queuedShot = null; sound.flight(human ? me.speed : 9, human ? Math.max(0, -me.pitch) : 0); hud(dt, t1, t2);
-  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = q > 0 || (shadowTick++ & 1) === 0; renderer.info.reset(); world.water.userData.reflect(renderer, camera, q > 0); post.render(scene, camera, dt, human && !paused ? clamp((me.speed - 20) / 13, 0, 1) : 0);
+  sun.update(camera, T.value); if (world.blades) { const u = world.blades.material.uniforms, s = sun.far.shadow; u.sm.value = s.map?.texture ?? null; u.sM.value.copy(s.matrix); } renderer.info.reset(); world.water.userData.reflect(renderer, camera, q > 0); post.render(scene, camera, dt, human && !paused ? clamp((me.speed - 22) / 13, 0, 1) : 0, sun);
 }
 function adapt(raw) {               // la définition s'ajuste pour tenir la cadence
   if (document.hidden || paused || HV.fixed) return; if (raw > 0.024) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow - 0.4); }
+  if (slow > 40 && scale <= 0.62 && weak < 2) { slow = 0; if (++weak === 1) { post.volOn = false; post.useAO = false; } else sun.setNear(false); }
   if (slow > 24 && scale > 0.5) { scale = Math.max(0.5, scale * 0.87); slow = 0; resize(); bound = performance.now(); } else if (fast > 420 && scale < 1 && performance.now() - bound > 15000) { scale = Math.min(1, scale * 1.1); fast = 0; resize(); }
 }
 // accès pour les tests automatiques
-const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, tick, startMatch, startIntro, startTraining, fixed: false, setIntro(t) { introT = t; }, cam, scene: () => scene };
+const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, setIntro(t) { introT = t; }, cam, scene: () => scene };
 boot();

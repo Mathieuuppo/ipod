@@ -1,6 +1,6 @@
 # Haut Vol
 
-Sport aérien en 3D pour téléphone, en paysage : cinq voltigeurs contre cinq, quatre minutes, deux stades : Le Pré-aux-Vents (entraînement, prairie d'automne au couchant) et L'Arène Céleste (championnat, marbre et projecteurs au-dessus des nuages, la nuit).
+Sport aérien en 3D pour téléphone (en paysage) et pour PC (clavier et souris, ou manette) : cinq voltigeurs contre cinq, quatre minutes, deux stades : Le Pré-aux-Vents (entraînement, prairie d'automne au couchant) et L'Arène Céleste (championnat, marbre et projecteurs au-dessus des nuages, la nuit).
 Three.js 0.170 est fourni dans `vendor/`. Aucune installation, aucune étape de construction ; tout le décor est généré par le code.
 
 ## Lancer le jeu
@@ -20,13 +20,15 @@ Le terminal affiche deux adresses. Sur le téléphone, connecté au même Wi-Fi 
 
 ## Commandes
 
-| | Avec le ballon | Sans le ballon | Clavier |
-|---|---|---|---|
-| Pouce gauche | tourner, monter, plonger | idem | flèches ou ZQSD |
-| Bouton gauche | PASSE (COURTE avec le gardien) | CHANGER | J |
-| Gros bouton | TIR : maintenir, glisser, relâcher (LONGUE avec le gardien) | INTERCEPTER, ou CHARGE avec l'intercepteur | K |
-| Bouton du haut | SPRINT | SPRINT | L ou espace |
-| Portrait | pendant la rafale : piloter l'éclaireur, puis revenir au jeu | idem | E |
+| | Avec le ballon | Sans le ballon | PC | Manette |
+|---|---|---|---|---|
+| Pouce gauche | tourner, monter, plonger | idem | ZQSD ou flèches | stick gauche |
+| Bouton gauche | PASSE (COURTE avec le gardien) | CHANGER | clic droit ou J | A |
+| Gros bouton | TIR : maintenir, viser, relâcher (LONGUE avec le gardien) | INTERCEPTER, ou CHARGE avec l'intercepteur | clic gauche ou K | X ou RT, stick droit pour viser |
+| Bouton du haut | SPRINT | SPRINT | Espace, Maj ou L | B ou RB |
+| Portrait | pendant la rafale : piloter l'éclaireur, puis revenir au jeu | idem | E | Y |
+
+Sur PC : Entrée pour jouer ou passer une scène, Échap ou P pour la pause, F pour le plein écran, M pour le son. Avec K, les touches de vol déplacent le viseur tant que la touche est tenue. Sur l'ordinateur qui lance `npm start`, ouvrir `http://localhost:8080`. L'affichage passe tout seul du tactile au clavier ou à la manette selon ce qui est utilisé.
 
 Pendant qu'une de tes passes est en l'air, TIR reste disponible : relâche avant la réception pour une reprise de première intention.
 

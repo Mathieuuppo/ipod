@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Haut Vol</title>
-<meta name="claude:search" content="Haut Vol est un jeu de sport aérien en 3D jouable au doigt en mode paysage. Deux équipes de cinq voltigeurs sur des ailes de course s'affrontent dans deux stades au choix, une prairie d'automne au couchant ou une arène de marbre au-dessus des nuages, contre l'ordinateur, en matchs de quatre minutes : piloter, passer, tirer, intercepter, course des éclaireurs. Ralentis, présentation des équipes et rendu cinématographique Three.js. Autres noms : jeu de ballon volant, sport d'arène aérien.">
+<meta name="claude:search" content="Haut Vol est un jeu de sport aérien en 3D jouable au doigt sur téléphone en mode paysage, et sur PC au clavier, à la souris ou à la manette. Deux équipes de cinq voltigeurs sur des ailes de course s'affrontent dans deux stades au choix, une prairie d'automne au couchant ou une arène de marbre au-dessus des nuages, contre l'ordinateur, en matchs de quatre minutes : piloter, passer, tirer, intercepter, course des éclaireurs. Ralentis, présentation des équipes et rendu cinématographique Three.js. Autres noms : jeu de ballon volant, sport d'arène aérien.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0f1b2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,6 +75,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #coach b{display:block;font-size:24px;margin-bottom:3px}#coach p{margin:0;font-size:15px;line-height:1.3}
 #skip{position:absolute;top:calc(var(--st) + 8px);right:calc(var(--sr) + 14px);height:44px;padding:0 16px;border-radius:22px;background:var(--glass);font-weight:600}
 .hint{animation:hint .9s infinite}@keyframes hint{50%{box-shadow:0 0 0 9px rgba(255,212,94,.4);border-color:var(--gold)}}
+/* PC : la manette tactile disparaît, chaque bouton porte sa touche, tout grandit avec l'écran */
+.keys{display:none}.pc .keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;align-items:center;text-align:left;font-size:14px;line-height:1.25}.keys div{display:contents}
+kbd{justify-self:start;padding:4px 9px 5px;border-radius:7px;background:rgba(248,241,222,.94);color:#14202f;font:800 16px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.45)}
+#menu .keys{margin-top:18px;max-width:560px}#paused .keys{margin-top:6px;max-width:680px}
+.pc #stick{display:none}.pc.fly{cursor:none}.pc.fly .act{cursor:none}
+.pc :is(.act,#scout)[data-k]:after{content:attr(data-k);position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);padding:3px 7px 4px;border-radius:6px;background:rgba(248,241,222,.94);color:#14202f;font:800 14px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+#paused{z-index:4}.pc #c[data-k]:after{bottom:auto;top:-10px}.pc #b{bottom:calc(var(--sb) + 22px)}.pc #a{bottom:calc(var(--sb) + 18px)}
+@media(min-height:640px) and (min-width:1000px){.pc :is(#score,#radar,#pause,.act,#scout,#coach,#toast,#skip,#lower,#squad,#replay,#menu>div,#paused>*,#end>*){zoom:1.25}}
+@media(min-height:960px) and (min-width:1600px){.pc :is(#score,#radar,#pause,.act,#scout,#coach,#toast,#skip,#lower,#squad,#replay,#menu>div,#paused>*,#end>*){zoom:1.55}}
+#wide{display:none}.pc #wide{display:block}
+
 /* menus */
 #menu{background:linear-gradient(90deg,rgba(8,14,26,.82),rgba(8,14,26,.34) 44%,rgba(8,14,26,0) 62%),linear-gradient(0deg,rgba(8,14,26,.6),rgba(8,14,26,0) 46%);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}
 #menu h1{margin:0;white-space:nowrap;font-size:min(29vh,12vw,150px);line-height:.8;letter-spacing:-.01em}#menu p{margin:12px 0 14px;font-size:16px;max-width:22em}
@@ -128,14 +139,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   <div class="layer" id="menu" data-ui hidden>
     <div><h1 class="big">Haut Vol</h1>
     <p>Plonge, attire le gardien, sers ton partenaire au second poteau. Quatre minutes, cinq contre cinq.</p>
-    <div class="row"><button class="go" id="play">Jouer</button><button class="sec" id="train">Entraînement</button></div></div>
+    <div class="row"><button class="go" id="play">Jouer</button><button class="sec" id="train">Entraînement</button></div><div class="keys"></div></div>
     <div id="places" role="group" aria-label="Choix du stade">
       <button data-a="0" aria-pressed="true"><svg viewBox="0 0 128 100" preserveAspectRatio="xMidYMid slice"><path fill="#b9788a" d="M0 0h128v100H0z"/><path fill="#f0a869" d="M0 30h128v30H0z"/><circle cx="34" cy="34" r="9" fill="#fff0c8"/><path fill="#6f5a72" d="M0 50 26 32l20 14 24-20 28 22 30-12v40H0z"/><path fill="#b4551e" d="M0 54q8-8 16 0t16 0 16 0 16 0 16 0 16 0 16 0 16 0v20H0z"/><ellipse cx="66" cy="76" rx="50" ry="17" fill="#6b4a30"/><ellipse cx="66" cy="74" rx="42" ry="12" fill="#5f8a34"/><path fill="#2b4796" d="M12 48 22 32l10 16z"/><path fill="#c2611a" d="M96 48 106 32l10 16z"/><path stroke="#5a3d28" stroke-width="3" d="M16 48v26M28 48v26M100 48v26M112 48v26"/></svg><span>Le Pré-aux-Vents<small>Stade d’entraînement</small></span></button>
       <button data-a="1" aria-pressed="false"><svg viewBox="0 0 128 100" preserveAspectRatio="xMidYMid slice"><path fill="#0d1838" d="M0 0h128v100H0z"/><path fill="#1f8f74" opacity=".55" d="M0 26q30-22 62-8t66-10v12q-34 16-66 8T0 40z"/><circle cx="98" cy="22" r="11" fill="#e6efff"/><g fill="none" stroke="#e0b04c" stroke-width="2"><ellipse cx="60" cy="24" rx="22" ry="7"/><ellipse cx="60" cy="24" rx="9" ry="16"/></g><path fill="#8fa9d6" d="M0 84q12-12 26-4t28-4 30 4 28-4 16 4v20H0z"/><path fill="#46527a" d="M16 66h90L74 94 60 100 44 90z"/><ellipse cx="61" cy="65" rx="46" ry="12" fill="#c9d2e6"/><ellipse cx="61" cy="65" rx="36" ry="8" fill="#1f6e58"/><path fill="#e6ebf6" d="m18 62 4-32 4 32zM36 56l3-24 3 24zM80 56l3-24 3 24zM96 62l4-32 4 32z"/><path fill="#7fd6ff" d="m22 24 2 6-2 5-2-5zM100 24l2 6-2 5-2-5z"/></svg><span>L’Arène Céleste<small>Stade de championnat</small></span></button>
     </div>
-    <div class="row" id="top"><div class="seg" id="qual" role="group" aria-label="Qualité d'image"><button data-q="-1">Auto</button><button data-q="0">Bas</button><button data-q="1">Moyen</button><button data-q="2">Élevé</button></div><button class="sec" id="mute">Son activé</button></div>
+    <div class="row" id="top"><div class="seg" id="qual" role="group" aria-label="Qualité d'image"><button data-q="-1">Auto</button><button data-q="0">Bas</button><button data-q="1">Moyen</button><button data-q="2">Élevé</button></div><button class="sec" id="mute">Son activé</button><button class="sec" id="wide">Plein écran</button></div>
   </div>
-  <div class="layer veil" id="paused" data-ui hidden><h2 class="big">Pause</h2><p id="pauseMsg"></p><div class="row"><button class="go" id="resume">Reprendre</button><button class="sec" id="mute2">Son activé</button><button class="sec" id="quit">Quitter</button></div></div>
+  <div class="layer veil" id="paused" data-ui hidden><h2 class="big">Pause</h2><p id="pauseMsg"></p><div class="row"><button class="go" id="resume">Reprendre</button><button class="sec" id="mute2">Son activé</button><button class="sec" id="quit">Quitter</button></div><div class="keys"></div></div>
   <div class="layer veil" id="end" data-ui hidden><h2 class="big" id="endT"></h2><div id="final" class="big"><small>Cobalt</small><span class="c" id="f0">0</span><span class="s" id="f1">0</span><small>Safran</small></div><p id="endP"></p><div id="sheet"><div id="stats"></div><div id="mvp" hidden></div></div><p id="buts"></p><div class="row"><button class="go" id="again">Revanche</button><button class="sec" id="home">Menu</button></div></div>
   <div id="load"><h1 class="big">Haut Vol</h1><p id="loadN"></p><div id="bar"><i></i></div><p id="loadT">Chargement du moteur 3D</p></div>
 </div>

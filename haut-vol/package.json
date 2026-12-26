@@ -1,0 +1,12 @@
+{
+  "name": "haut-vol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Haut Vol : sport aérien 3D pour mobile, en paysage (Three.js, sans étape de construction).",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/sim.test.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

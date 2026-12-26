@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Haut Vol</title>
+<meta name="claude:search" content="Haut Vol est un jeu de sport aérien en 3D jouable au doigt en mode paysage. Deux équipes de cinq voltigeurs sur des ailes de course s'affrontent dans un stade ovale au milieu d'une plaine, contre l'ordinateur, en matchs de quatre minutes : piloter, passer, tirer, intercepter, course des éclaireurs. Décor de fin d'après-midi, rendu cinématographique Three.js. Autres noms : jeu de ballon volant, sport d'arène aérien.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f8f1de;--night:#101c2f;--cob:#2f6bff;--saf:#f58b17;--gold:#ffd45e;--glass:rgba(13,24,40,.58);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#101c2f;color:var(--ink);font:500 16px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}
+#stage{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none}
+/* écran verrouillé en portrait : la scène entière pivote, encoches comprises */
+#stage.rot{width:100vh;height:100vw;width:100dvh;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.big{font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-weight:800;line-height:.95}
+[hidden]{display:none!important}
+.layer{position:absolute;inset:0;padding:calc(var(--st) + 14px) calc(var(--sr) + 22px) calc(var(--sb) + 16px) calc(var(--sl) + 22px)}
+/* tableau de marque */
+#score{position:absolute;top:calc(var(--st) + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;height:40px;border-radius:9px;overflow:hidden;box-shadow:0 3px 14px rgba(0,0,0,.35);font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-weight:800;font-size:25px;font-variant-numeric:tabular-nums}
+#score span{display:flex;align-items:center;justify-content:center}
+#score .n{width:78px;font-size:18px;font-weight:600;color:#fff}#score .p{width:40px;background:#fbf4e2;color:#14202f;font-size:29px}
+#score .c{background:#1d4fd0}#score .s{background:#c96a08}#clock{width:76px;background:#14202f}#clock.hot{color:var(--gold)}
+.ico{position:absolute;top:calc(var(--st) + 6px);width:44px;height:44px;border-radius:50%;background:var(--glass);display:grid;place-items:center}
+.ico svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hud.fete #controls{opacity:0;pointer-events:none}#controls{transition:opacity .25s}
+#pause{left:calc(var(--sl) + 14px)}
+#toast{position:absolute;top:calc(var(--st) + 56px);left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;background:var(--glass);font-weight:600;font-size:15px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#goal{position:absolute;inset:0;display:grid;align-content:center;justify-content:start;padding-left:calc(var(--sl) + 7vw);pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+#goal.on{opacity:1}#goal b{font-size:min(30vh,130px);display:block}#goal i{font-style:normal;font-size:20px;font-weight:600}
+/* commandes */
+#stick{position:absolute;left:calc(var(--sl) + 92px);top:calc(100% - var(--sb) - 92px);width:0;height:0;pointer-events:none;opacity:.55;transition:opacity .15s}
+#stick.on{opacity:1}
+#stick i{position:absolute;left:-64px;top:-64px;width:128px;height:128px;border-radius:50%;border:2px solid rgba(248,241,222,.5);background:radial-gradient(circle,rgba(13,24,40,.1) 40%,rgba(13,24,40,.42))}
+#knob{position:absolute;left:-29px;top:-29px;width:58px;height:58px;border-radius:50%;background:rgba(248,241,222,.9);box-shadow:0 3px 12px rgba(0,0,0,.4)}
+.act{position:absolute;border-radius:50%;background:var(--glass);border:2px solid rgba(248,241,222,.42);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:600 13px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;touch-action:none}
+.act svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.act span{pointer-events:none}
+.act.on{background:rgba(248,241,222,.86);color:#14202f;transform:scale(.95)}
+#a{right:calc(var(--sr) + 122px);bottom:calc(var(--sb) + 14px);width:88px;height:88px}
+#b{right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 18px);width:100px;height:100px;font-size:12px}
+.ball #b{font-size:16px}
+#c{right:calc(var(--sr) + 88px);bottom:calc(var(--sb) + 110px);width:76px;height:76px}
+.ball #b{background:rgba(196,98,6,.78);border-color:#ffc27a}.ball #a{background:rgba(29,79,208,.72);border-color:#9dbcff}.ball .act.on{background:rgba(248,241,222,.9)}
+#cd{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);transform:rotate(-90deg)}#cd circle{stroke:var(--gold);stroke-width:5;stroke-dasharray:226;stroke-linecap:butt}
+#c.wait{opacity:.62}
+#scout{position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 130px);width:64px;height:64px;border-radius:50%;border:3px solid rgba(248,241,222,.35);background:#29456b;opacity:.5;touch-action:none}
+#scout svg{width:100%;height:100%;border-radius:50%;display:block;pointer-events:none}
+#scout.lit{opacity:1;border-color:var(--gold);animation:lit 1s infinite}#scout.mine{opacity:1;border-color:#fff;animation:none}
+@keyframes lit{50%{box-shadow:0 0 0 7px rgba(255,212,94,.35),0 0 26px 8px rgba(255,212,94,.55)}}
+#pips{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);display:grid;gap:5px;pointer-events:none}#pips div{display:flex;gap:4px}#pips u{width:11px;height:11px;border-radius:50%;background:rgba(13,24,40,.6);border:2px solid var(--cob)}#pips div+div u{border-color:var(--saf)}#pips u.k{background:currentColor}#pips div{color:var(--cob)}#pips div+div{color:var(--saf)}
+#aim{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}#aim svg{position:absolute;left:-34px;top:-34px;width:68px;height:68px;fill:none;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#arrow{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}#arrow svg{position:absolute;left:-19px;top:-19px;width:38px;height:38px;fill:#ffe9a8;stroke:rgba(20,32,47,.7);stroke-width:1.5}
+.tag{position:absolute;left:0;top:0;pointer-events:none;font-weight:600;font-size:13px;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 2px #000}.tag b{display:block;transform:translate(-50%,-190%);font-weight:600}
+#coach{position:absolute;left:50%;top:calc(var(--st) + 60px);transform:translateX(-50%);width:min(400px,46vw);padding:12px 16px;border-radius:12px;background:rgba(13,24,40,.74);text-align:center;pointer-events:none}
+#coach b{display:block;font-size:24px;margin-bottom:3px}#coach p{margin:0;font-size:15px;line-height:1.3}
+#skip{position:absolute;top:calc(var(--st) + 8px);right:calc(var(--sr) + 14px);height:44px;padding:0 16px;border-radius:22px;background:var(--glass);font-weight:600}
+.hint{animation:hint .9s infinite}@keyframes hint{50%{box-shadow:0 0 0 9px rgba(255,212,94,.4);border-color:var(--gold)}}
+/* menus */
+#menu{background:linear-gradient(90deg,rgba(10,20,36,.72),rgba(10,20,36,.28) 46%,rgba(10,20,36,0) 66%);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start}
+#menu h1{margin:0;font-size:min(27vh,17vw,150px);line-height:.8;letter-spacing:-.01em}#menu p{margin:12px 0 16px;font-size:17px;max-width:25em}
+.go{height:58px;padding:0 38px;border-radius:12px;background:var(--saf);color:#1b1206;font:800 29px/1 "Barlow Condensed","Arial Narrow",Impact,sans-serif;box-shadow:0 5px 0 #9c5206}.go:active{transform:translateY(4px);box-shadow:0 1px 0 #9c5206}
+.sec{height:48px;padding:0 18px;border-radius:12px;background:var(--glass);font-weight:600}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;border-radius:12px;overflow:hidden;background:var(--glass)}.seg button{height:44px;padding:0 13px;font-size:14px;font-weight:600}.seg button[aria-pressed=true]{background:var(--ink);color:#14202f}
+#top{position:absolute;top:calc(var(--st) + 12px);right:calc(var(--sr) + 16px)}
+.veil{background:rgba(10,20,36,.66);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+.veil h2{margin:0;font-size:min(19vh,84px)}.veil p{margin:0;font-size:17px;max-width:30em}
+#final{display:flex;align-items:center;gap:18px;font-size:min(26vh,112px)}#final span{min-width:1.05em;padding:0 .14em;border-radius:14px}#final .c{background:#1d4fd0}#final .s{background:#c96a08}#final small{font-size:22px;font-weight:600}
+#turn{position:fixed;inset:0;z-index:9;background:#174a9e;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
+#turn h2{margin:0;font-size:46px}#turn p{margin:0;font-size:17px;max-width:21em}#turn svg{width:132px;height:132px;animation:turn 2.4s infinite ease-in-out}@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+#load{position:absolute;inset:0;background:linear-gradient(#2c62ad,#8fb0cc 58%,#f0c98e 72%,#50692a 72.4%,#2f4519);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px;transition:opacity .7s;z-index:5}#load h1{margin:0;font-size:min(30vh,120px)}#bar{width:min(320px,60vw);height:8px;border-radius:4px;background:rgba(10,20,36,.4);overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#fff6dc;transition:width .25s}#load p{margin:0;font-weight:600;min-height:1.4em;text-align:center;max-width:90%}
+@media(max-height:330px){#scout{width:54px;height:54px;bottom:calc(var(--sb) + 122px)}#c{width:68px;height:68px}#menu p{margin:8px 0 10px;font-size:15px}.go{height:50px}}
+@media(prefers-reduced-motion:reduce){#turn svg,.hint,#scout.lit{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hud" hidden>
+    <div id="score"><span class="n c">Cobalt</span><span class="p" id="s0">0</span><span id="clock">4:00</span><span class="p" id="s1">0</span><span class="n s">Safran</span></div>
+    <button class="ico" id="pause" data-ui aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="tag" id="t0" hidden><b></b></div><div class="tag" id="t1" hidden><b></b></div>
+    <div id="arrow" hidden><svg viewBox="0 0 24 24"><path d="M21 12 6 20l3-8-3-8z"/></svg></div>
+    <div id="aim" hidden><svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="21"/><path d="M34 3v14M34 51v14M3 34h14M51 34h14"/><circle cx="34" cy="34" r="2.6" fill="#ffd45e" stroke="none"/></svg></div>
+    <div id="toast" role="status"></div>
+    <div id="controls">
+      <div id="stick"><i></i><div id="knob"></div></div>
+      <button class="act" id="a" data-act="a"><svg viewBox="0 0 24 24"></svg><span></span></button>
+      <button class="act" id="b" data-act="b"><svg viewBox="0 0 24 24"></svg><span></span></button>
+      <button class="act" id="c" data-act="c"><svg id="cd" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" stroke-dashoffset="226"/></svg><svg viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>SPRINT</span></button>
+      <button id="scout" data-act="scout" aria-label="Contrôler l'éclaireur">
+        <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#6fa6d8"/><path d="M0 46q16-9 32-3t32-2v23H0z" fill="#55752f"/><path d="M12 64q2-17 20-17t20 17z" fill="#1d53dc"/><path d="M27 47h10l-5 12z" fill="#f3ecdc"/><ellipse cx="32" cy="36" rx="10" ry="12" fill="#c98d66"/><path d="M17 33q0-20 15-20t15 20l-4 3H21z" fill="#1d53dc"/><path d="M29 13h6v19h-6z" fill="#f3ecdc"/><path d="M20 29h24q1 9-7 9-4 0-5-3-1 3-5 3-8 0-7-9z" fill="#d98f25" stroke="#5b3420" stroke-width="2"/><path d="M23 31l5 0-3 4z" fill="#ffe3a0"/></svg>
+        <span id="pips" hidden><div><u></u><u></u><u></u></div><div><u></u><u></u><u></u></div></span>
+      </button>
+    </div>
+    <div id="coach" hidden><b class="big"></b><p></p></div>
+    <button id="skip" data-ui hidden>Passer</button>
+    <div id="goal"><b class="big">But !</b><i></i></div>
+  </div>
+  <div class="layer" id="menu" data-ui hidden>
+    <h1 class="big">Haut Vol</h1>
+    <p>Plonge, attire le gardien, sers ton partenaire au second poteau. Quatre minutes, cinq contre cinq.</p>
+    <div class="row"><button class="go" id="play">Jouer</button><button class="sec" id="train">Entraînement</button></div>
+    <div class="row" id="top"><div class="seg" id="qual" role="group" aria-label="Qualité d'image"><button data-q="0">Fluide</button><button data-q="1">Équilibré</button><button data-q="2">Cinéma</button></div><button class="sec" id="mute">Son activé</button></div>
+  </div>
+  <div class="layer veil" id="paused" data-ui hidden><h2 class="big">Pause</h2><p id="pauseMsg"></p><div class="row"><button class="go" id="resume">Reprendre</button><button class="sec" id="mute2">Son activé</button><button class="sec" id="quit">Quitter</button></div></div>
+  <div class="layer veil" id="end" data-ui hidden><h2 class="big" id="endT"></h2><div id="final" class="big"><small>Cobalt</small><span class="c" id="f0">0</span><span class="s" id="f1">0</span><small>Safran</small></div><p id="endP"></p><div class="row"><button class="go" id="again">Revanche</button><button class="sec" id="home">Menu</button></div></div>
+  <div id="load"><h1 class="big">Haut Vol</h1><div id="bar"><i></i></div><p id="loadT">Chargement du moteur 3D</p></div>
+</div>
+<div id="turn" data-ui><svg viewBox="0 0 100 100" fill="none" stroke="#fff6dc" stroke-width="5" stroke-linejoin="round"><rect x="30" y="10" width="40" height="80" rx="8"/><path d="M44 80h12" stroke-linecap="round"/></svg><h2 class="big">Tourne ton téléphone</h2><p>Haut Vol se joue en paysage, avec les deux pouces.</p><button class="sec" id="force">Mon écran reste bloqué : pivoter le jeu</button></div>
+<script>
+// message clair si le navigateur ne peut pas lancer le jeu
+addEventListener('error',function(e){var p=document.getElementById('loadT');if(p&&!window.HV_READY)p.textContent='Le jeu n’a pas pu démarrer'+(e.message?' : '+e.message:' : un fichier du jeu est introuvable')+'.'},true);
+addEventListener('unhandledrejection',function(e){var p=document.getElementById('loadT');if(p&&!window.HV_READY)p.textContent='Le jeu n’a pas pu démarrer : '+(e.reason&&e.reason.message||e.reason)});
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

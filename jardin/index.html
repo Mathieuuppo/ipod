@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le court du jardin</title>
+<meta name="claude:search" content="Paysage 3D à explorer : un court de tennis en gazon au fond d'un jardin anglais, avec massifs de fleurs, grands arbres et maison de brique, sous une lumière douce de fin d'après-midi. On regarde autour de soi et on marche dans le jardin à la souris, au clavier ou au doigt, et un mode photo affine l'image à l'arrêt. Rendu réaliste Three.js. Autres noms : décor de jardin, promenade virtuelle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c2618">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f7f4e8}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1c2618;color:var(--ink);font:500 15px/1.35 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;position:fixed;inset:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#ui{position:absolute;right:calc(env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100% - 28px)}
+button,select{height:44px;padding:0 16px;border:0;border-radius:22px;font:inherit;color:var(--ink);background:rgba(24,34,20,.72);cursor:pointer}button:hover,select:hover{background:rgba(40,56,32,.86)}button[aria-pressed=true]{background:var(--ink);color:#1c2618}:is(button,select):focus-visible{outline:3px solid #f0b23c;outline-offset:2px}option{background:#1c2618}
+#aide,#fine{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 16px);transform:translateX(-50%);padding:9px 18px;border-radius:20px;background:rgba(24,34,20,.72);text-align:center;pointer-events:none;transition:opacity 1s;max-width:calc(100% - 28px)}#aide.off{opacity:0}#fine{top:calc(env(safe-area-inset-top,0px) + 64px)}
+.nu :is(#ui,#aide,#fine){display:none}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#1c2618;transition:opacity .9s;z-index:2}h1{margin:0;font:500 min(13vw,76px)/1 "Cormorant Garamond",Georgia,serif}#bar{width:min(300px,64vw);height:3px;background:rgba(247,244,232,.18)}#bar i{display:block;height:100%;width:2%;background:#e88fc4;transition:width .2s}#msg{margin:0;min-height:1.4em;max-width:32em}
+@media(prefers-reduced-motion:reduce){#aide,#load{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-label="Jardin anglais avec un court de tennis en gazon"></canvas>
+<p id="aide" style="margin:0">Glisse la souris pour regarder. ZQSD ou flèches pour marcher, Maj pour courir. P : photo, R : vue d’origine, H : masquer.</p><div id="fine" role="status" hidden></div>
+<div id="ui"><button id="photo" aria-pressed="false">Mode photo</button><button id="vue">Vue d’origine</button><button id="full">Plein écran</button><select id="qual" aria-label="Qualité"><option value="0">Légère</option><option value="1">Haute</option><option value="2">Maximale</option></select></div>
+<div id="load"><h1>Le court du jardin</h1><div id="bar"><i></i></div><p id="msg">Chargement</p></div>
+<script>
+const err=(m)=>{if(!window.READY)document.getElementById('msg').textContent='Le jardin n’a pas pu s’ouvrir : '+m};
+addEventListener('error',(e)=>err(e.message||'un fichier est introuvable'),true);addEventListener('unhandledrejection',(e)=>err(e.reason&&e.reason.message||e.reason));
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

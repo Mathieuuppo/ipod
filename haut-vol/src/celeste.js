@@ -6,6 +6,7 @@ import { sunGLSL, T } from './arena.js';
 import { GAO, TURF, buildSky, grassBlades, noise } from './world.js';
 import { AO_SIZE, Occlusion, bakedChunks } from './bake.js';
 import { Beams, bakeLight } from './lightvol.js';
+import { PITCH, Windows } from './tower.js';
 import { buildCrowd } from './crowd.js';
 import { PER, TEAM, WIND, flag, flapPanel, hang, net, rim } from './stadium.js';
 import { F } from './sim.js';
@@ -82,7 +83,7 @@ export function buildCelesteWorld(renderer, scene, tex, q) {
 
 // ---------- Tribunes, flèches et portique ----------
 export function buildCeleste(renderer, scene, tex, q) {
-  const marble = new Geo(), stone = new Geo(), metal = new Geo(), cloth = new Geo(), glow = new Geo(), seats = [], fans = [], blobs = [], lamps = [], heads = [];
+  const marble = new Geo(), stone = new Geo(), metal = new Geo(), cloth = new Geo(), glow = new Geo(), seats = [], fans = [], blobs = [], lamps = [], heads = [], wins = new Windows();
   marble.bevel = q ? 0.05 : 0; marble.grain = stone.grain = false; metal.rm = [0.3, 0.95]; metal.color = GOLD; cloth.rm = [0.85, 0]; glow.color = ICE;
   const nb = 104, len = PER / nb, sg = q ? 10 : 7, P = (s, d, y) => { const r = rim(s, d); return [r[0], y, r[1]]; }, lamp = (p, c, k = 1) => lamps.push([...p, ...c, k]);
   const open = (s) => { const [x, z] = rim(s), az = Math.abs(z), ax = Math.abs(x); return az < 8 || Math.abs(az - 66) < 4.6 && ax > 30; }, high = (s) => { const az = Math.abs(rim(s)[1]); return az > 9.5 && az < 58; };
@@ -118,8 +119,11 @@ export function buildCeleste(renderer, scene, tex, q) {
     all.forEach((g) => g.at(x, base, z, face).push(new THREE.Matrix4().makeScale(k, 1, k))); const L = (g, pr, o = {}) => g.lathe(pr, 8, { facet: true, a0: Math.PI / 8, ...o });
     L(marble, [[5.4, -2], [5.2, 1.2], [4.3, 1.8], [3.9, h * 0.3], [4.4, h * 0.3 + 0.5], [4.4, h * 0.3 + 1.4], [3.4, h * 0.3 + 1.8], [2.9, h * 0.62], [3.5, h * 0.62 + 0.6], [3.5, h * 0.62 + 1.6], [2.4, h * 0.62 + 2], [1.9, h * 0.85], [2.5, h * 0.85 + 0.6], [2.5, h * 0.85 + 1.2], [1.3, h * 0.85 + 1.6]], { c: PALE }); L(stone, [[1.75, h * 0.85 + 1.2], [0.9, h * 0.94], [0.25, h]], { c: [0.35, 0.42, 0.7] });
     for (const y of [h * 0.3 + 0.95, h * 0.62 + 1.1, h * 0.85 + 0.9]) { const r = y < h * 0.5 ? 4.48 : y < h * 0.8 ? 3.58 : 2.58; L(metal, [[r, y - 0.25], [r + 0.12, y], [r, y + 0.25]]); }
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, C = Math.cos(a), Z = Math.sin(a); for (const [y, r, H] of [[h * 0.12, 4.02, h * 0.1], [h * 0.4, 3.0, h * 0.14], [h * 0.68, 2.08, h * 0.1]]) { glow.at(C * r, y + H / 2, Z * r, -a).box(0, 0, 0, 0.16, H, 0.62, { c: i % 2 ? WARM.map((x) => x * 0.62) : ICE.map((x) => x * 0.5) }).pop(); }
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, C = Math.cos(a), Z = Math.sin(a);
       if (i % 2 === 0) { const b = a + Math.PI / 8; marble.at(Math.cos(b) * 4.3, 0, Math.sin(b) * 4.3, -b).beam([0.9, -1, 0], [0, h * 0.3, 0], 0.8, 1.3).pop(); marble.at(Math.cos(b) * 3.6, 0, Math.sin(b) * 3.6).lathe([[0.4, h * 0.62 + 1.4], [0.3, h * 0.62 + 4.4], [0.04, h * 0.62 + 6.8]], 5).pop(); } }
+    // fenêtres : elles montent autour de la tour en suivant l'escalier
+    const wall = [[1.8, 4.3, h * 0.3, 3.9], [h * 0.3 + 1.8, 3.4, h * 0.62, 2.9], [h * 0.62 + 2, 2.4, h * 0.85, 1.9]], size = [[1.02, 4.1], [0.76, 3.7], [0.48, 2.7]];
+    for (let i = 0; i < 48; i++) { const y = 3 + i * PITCH / 8, a = i * Math.PI / 4, n = wall.findIndex((w, j) => y > w[0] + 0.5 && y + size[j][1] < w[2] - 0.45); if (n < 0 || banner && i % 8 === 2 && y < h * 0.3) continue; const [y0, r0, y1, r1] = wall[n]; wins.add(marble, a, (r0 + (r1 - r0) * (y - y0) / (y1 - y0)) * Math.cos(Math.PI / 8) + 0.03, y, ...size[n], k); }
     crystal(glow, 0, h - 0.4, 0, 1.15, 7, c); if (banner) hang(cloth, -1.5, 4.55, h * 0.3 + 0.2, 3, h * 0.24, banner); all.forEach((g) => g.pop().pop()); lamp([x, base + h + 2.6, z], c, 5.5); blobs.push([x, z, 7 * k, 0.6]); };
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { let best = 0, bd = 1e9; for (let s = 0; s < PER; s += 0.5) { const [x, z] = rim(s); if (Math.sign(x) !== sx || Math.sign(z) !== sz || Math.abs(x) < 26) continue; const d = Math.abs(Math.abs(z) - 66); if (d < bd) { bd = d; best = s; } } const [x, z, nx, nz] = rim(best, D0 + 8); spire(x, z, Math.atan2(-nx, -nz), 1.12, 58, sz > 0 ? BLUE : FIRE, sz > 0 ? COB : SAF); const h = [x - nx * 5, 40.5, z - nz * 5]; heads.push(h); metal.beam([x - nx * 3, 39.4, z - nz * 3], h, 0.7, 0.9); glow.ball(...h, 0.75, 0.75, 0.75, 10, 7, { c: [4, 4.2, 4.6] }); lamp(h, [2.4, 2.7, 3.2], 3); }
 
@@ -139,11 +143,11 @@ export function buildCeleste(renderer, scene, tex, q) {
   const occ = new Occlusion([marble, stone]); GAO.value = occ.ground(blobs);
   // le liseré lumineux de la palissade éclaire aussi le bas des tribunes et la pelouse
   for (let i = 0; i < nb; i++) { const s = (i + 0.5) * len, p = P(s, D0 - 0.9, 1.6); lamps.push([...p, ...(p[2] > 0 ? BLUE : FIRE), 0.5, 1]); if (high(s)) lamps.push([...P(s, D2 - 2.1, Y2 + 0.2), ...(p[2] > 0 ? BLUE : FIRE), 0.35, 1]); }
-  bakeLight(occ, lamps, q); const beams = new Beams(scene, heads, T, NOISE_U);
+  lamps.push(...wins.out); bakeLight(occ, lamps, q); const beams = new Beams(scene, heads, T, NOISE_U);
   const mats = { marble: pbr(tex.marble, { baked: true, key: 'mb', normalScale: new THREE.Vector2(0.8, 0.8) }), stone: pbr(tex.stone, { baked: true, key: 'st' }), metal: pbr(null, { baked: true, vertexRM: true, emissive: '#7a4508', emissiveIntensity: 0.55 }), cloth: pbr(tex.cloth, { baked: true, side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.5, 1.5), key: 'wind', ...WIND }) }; let tris = glow.tris;
   for (const [n, g] of Object.entries({ marble, stone, metal, cloth })) { tris += g.tris; for (const b of bakedChunks(g, occ, n === 'marble' || n === 'stone')) { const m = new THREE.Mesh(b, mats[n]); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); } g.p = g.n = g.u = g.c = g.m = null; }
   const led = { value: 0 }, gm = new THREE.MeshBasicMaterial({ vertexColors: true }); gm.onBeforeCompile = (s) => { s.uniforms.uT = T; s.uniforms.led = led; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uT,led;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(1.,.25+2.1*pow(.5+.5*sin(abs(vW.z)*.16-uT*9.),3.),min(1.,led*3.));'); };   // vague lumineuse après un but
-  scene.add(new THREE.Mesh(glow.build(), gm));
+  scene.add(new THREE.Mesh(glow.build(), gm)); tris += wins.build(scene, T, NOISE_U, led, q);
 
   // halos des lampes : un seul appel de dessin
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(lamps.filter((l) => !l[7]).flatMap((l) => l.slice(0, 3)), 3)); hg.setAttribute('col', new THREE.Float32BufferAttribute(lamps.filter((l) => !l[7]).flatMap((l) => l.slice(3, 7)), 4));

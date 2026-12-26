@@ -53,5 +53,5 @@ Trois niveaux, Bas, Moyen et Élevé, choisis au premier lancement par une mesur
 - `src/shadows.js` : deux cascades d'ombres (CSM), pénombre variable (PCSS), ombres de nuages
 - `src/lut.js` : AgX et étalonnage cinéma dans une table 3D · `src/bake.js` : occlusion précalculée du stade · `src/crowd.js` : public détaillé de près, imposteurs au loin
 - `src/textures.js` : matières calculées sur le GPU · `src/post.js` : halo en demi-résolution, rayons, netteté ; en Élevé, occlusion écran, ombres de contact et lumière volumétrique · `src/geo.js` : constructeur de géométrie
-- `src/arena.js` : réglages de chaque stade · `src/celeste.js` : L'Arène Céleste · `src/lightvol.js` : éclairage global précalculé (occlusion des murs, un rebond) et projecteurs mobiles
+- `src/arena.js` : réglages de chaque stade · `src/celeste.js` : L'Arène Céleste · `src/lightvol.js` : éclairage global précalculé (occlusion des murs, un rebond) et projecteurs mobiles · `src/tower.js` : fenêtres des tours (escalier intérieur en « interior mapping », faisceaux de lumière)
 - `src/cine.js` : enregistreur et réalisateur · `src/shots.js` : découpage des plans · `src/fx.js` : confettis et feux d'artifice

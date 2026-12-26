@@ -18,6 +18,7 @@ export function rim(s, d = 0) {
   const p = PTS[a], q = PTS[b], k = (s - p[2]) / (q[2] - p[2] || 1), x = p[0] + (q[0] - p[0]) * k, z = p[1] + (q[1] - p[1]) * k;
   const nx = Math.sign(x) * Math.abs(x / F.A) ** (F.N - 1) / F.A, nz = Math.sign(z) * Math.abs(z / F.B) ** (F.N - 1) / F.B, l = Math.hypot(nx, nz) || 1; return [x + nx / l * d, z + nz / l * d, nx / l, nz / l];
 }
+export { PER };
 const D0 = 2.2, RISE = 0.78, DEPTH = 0.98, BASE = 2.5, TOWERS = [];
 
 function octa(g, r0, r1, y0, y1, o = {}) { g.lathe([[r0, y0], [r1, y1]], 8, { facet: true, a0: Math.PI / 8, ...o }); }
@@ -149,9 +150,6 @@ export function buildStadium(renderer, scene, tex, q) {
 
   // ---------- Occlusion précalculée, secteurs et matières ----------
   const occ = new Occlusion([wood, oak, stone, copper]); for (const [x, z] of TOWERS) blobs.push([x, z, 7.5, 0.45]); GAO.value = occ.ground(blobs);
-  const WIND = { patch: (s) => { s.uniforms.uT = T; s.vertexShader = 'attribute vec2 rm; uniform float uT;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-    vec3 cw; { float w=rm.y*(step(rm.y,.5)*.75+.25), ph=(position.x+position.z)*1.25+position.y*.6, gu=.45+.9*texture2D(hvNoise,position.xz*.01-uT*vec2(.05,.03)).b, a=(abs(rm.y)<.58?.24:.42)*w*gu; vec3 t=normalize(vec3(-normal.z,0.,normal.x)+1e-4); float k=dot(t.xz,vec2(1.25));
-      float p1=uT*3.4-ph, p2=uT*6.1-ph*2.3+position.y*1.7; cw=normal*a*(sin(p1)+.38*sin(p2)+(abs(rm.y)<.58?1.45:.2)); objectNormal=normalize(objectNormal+t*a*k*(cos(p1)+.87*cos(p2))); }`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=cw;'); } };
   const mats = { wood: pbr(tex.plank, { baked: true, weather: 'wood' }), oak: pbr(tex.oak, { baked: true, weather: 'wood', key: 'o' }), stone: pbr(tex.stone, { baked: true, weather: 'stone', normalScale: new THREE.Vector2(1.3, 1.3) }), copper: pbr(tex.copper, { baked: true, weather: 'roof', side: THREE.DoubleSide }), metal: pbr(null, { baked: true, vertexRM: true }), cloth: pbr(tex.cloth, { baked: true, side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.5, 1.5), key: 'wind', ...WIND }) };
   let tris = 0; for (const [n, g] of Object.entries({ wood, oak, stone, copper, cloth, metal })) { tris += g.tris; for (const b of bakedChunks(g, occ, n === 'wood' || n === 'oak' || n === 'stone')) { const m = new THREE.Mesh(b, mats[n]); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); } g.p = g.n = g.u = g.c = g.m = null; }
 
@@ -163,13 +161,18 @@ export function buildStadium(renderer, scene, tex, q) {
     update(dt) { const t = T.value; swing = Math.max(0, swing - dt / 6); bell.rotation.z = Math.sin(t * 4.4) * 0.62 * swing; panels.forEach((p) => p.update(dt)); nets.forEach((n) => { n.material.uniforms.hit.value.z *= Math.exp(-dt * 1.6); }); windsocks.forEach((s) => s(t)); crowd.update(dt); } };
 }
 
+// tissus qui ondulent, pilotés par le canal rm
+export const WIND = { patch: (s) => { s.uniforms.uT = T; s.vertexShader = 'attribute vec2 rm; uniform float uT;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+    vec3 cw; { float w=rm.y*(step(rm.y,.5)*.75+.25), ph=(position.x+position.z)*1.25+position.y*.6, gu=.45+.9*texture2D(hvNoise,position.xz*.01-uT*vec2(.05,.03)).b, a=(abs(rm.y)<.58?.24:.42)*w*gu; vec3 t=normalize(vec3(-normal.z,0.,normal.x)+1e-4); float k=dot(t.xz,vec2(1.25));
+      float p1=uT*3.4-ph, p2=uT*6.1-ph*2.3+position.y*1.7; cw=normal*a*(sin(p1)+.38*sin(p2)+(abs(rm.y)<.58?1.45:.2)); objectNormal=normalize(objectNormal+t*a*k*(cos(p1)+.87*cos(p2))); }`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=cw;'); } };
+
 // longue bannière à pointe, liseré doré, face à +z
-function hang(g, x, z, y, w, h, c) {
+export function hang(g, x, z, y, w, h, c) {
   const n = 9, b = 0.2, row = (t) => y - h * 0.86 * t; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, W = [0.45 * t1, 0.45 * t1, 0.45 * t0, 0.45 * t0]; for (const [a, d, k] of [[0, b, GOLD], [b, w / 2, c], [w / 2, w - b, c], [w - b, w, GOLD]]) g.quad([x + a, row(t1), z], [x + d, row(t1), z], [x + d, row(t0), z], [x + a, row(t0), z], { col: k, w: W, u0: a, v0: t0 * h }); }
   const m = [x + w / 2, y - h, z], e = row(1), q = [0.45, 0.45, 0.45, 0.45]; g.quad([x + b, e, z], m, [x + w - b, e, z], [x + b, e, z], { col: c, w: q }); g.quad([x, e, z], [m[0], m[1] - 0.25, z], m, [x + b, e, z], { col: GOLD, w: q }); g.quad(m, [m[0], m[1] - 0.25, z], [x + w, e, z], [x + w - b, e, z], { col: GOLD, w: q });
 }
 
-function flag(g, p, c, k = 1) { const n = 7, w = 0.62 * k, h = 1.15 * k; for (let i = 0; i < n; i++) { const f = (j) => [p[0] + j * w * 0.57, p[1] - 0.1 - j * 0.06, p[2] + j * w * 0.39 + Math.sin(j * 1.4) * 0.12], a = f(i), b = f(i + 1), t0 = h * (1 - i / n * 0.7), t1 = h * (1 - (i + 1) / n * 0.7); g.quad([a[0], a[1] - t0, a[2]], [b[0], b[1] - t1, b[2]], b, a, { col: c, w: [i / n, (i + 1) / n, (i + 1) / n, i / n], u0: i * w }); } }
+export function flag(g, p, c, k = 1) { const n = 7, w = 0.62 * k, h = 1.15 * k; for (let i = 0; i < n; i++) { const f = (j) => [p[0] + j * w * 0.57, p[1] - 0.1 - j * 0.06, p[2] + j * w * 0.39 + Math.sin(j * 1.4) * 0.12], a = f(i), b = f(i + 1), t0 = h * (1 - i / n * 0.7), t1 = h * (1 - (i + 1) / n * 0.7); g.quad([a[0], a[1] - t0, a[2]], [b[0], b[1] - t1, b[2]], b, a, { col: c, w: [i / n, (i + 1) / n, (i + 1) / n, i / n], u0: i * w }); } }
 
 function sock(scene, p, tex) {       // manche à air articulée, tendue par le vent
   const g = new Geo(); for (let i = 0; i < 6; i++) g.cyl([i * 0.95, 0, 0], [(i + 1) * 0.95, 0, 0], 0.62 - i * 0.07, 0.55 - i * 0.07, 10, { caps: false, c: i % 2 ? CREAM : SAF });
@@ -177,7 +180,7 @@ function sock(scene, p, tex) {       // manche à air articulée, tendue par le 
   m.position.set(...p); m.castShadow = true; scene.add(m); return (t) => { m.rotation.y = -0.6 + Math.sin(t * 0.23 + p[0]) * 0.14; };
 }
 
-function net(scene, s) {             // filet : cordage dessiné par le shader, gonflé par l'impact
+export function net(scene, s) {             // filet : cordage dessiné par le shader, gonflé par l'impact
   const W = F.GOAL_W, L = F.GOAL_LO, H = F.GOAL_HI, D = F.NET, pos = [], uv = [], idx = [], quad = (o, a, b, la, lb, na, nb) => { const k = pos.length / 3; for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) { pos.push(o[0] + a[0] * i / na + b[0] * j / nb, o[1] + a[1] * i / na + b[1] * j / nb, o[2] + a[2] * i / na + b[2] * j / nb); uv.push(la * i / na, lb * j / nb); } for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const q = k + j * (na + 1) + i; idx.push(q, q + 1, q + na + 1, q + 1, q + na + 2, q + na + 1); } };
   const z = s * F.GOAL_Z, d = s * D; quad([-W, L, z + d], [W * 2, 0, 0], [0, H - L, 0], 12, 16, 16, 20); quad([-W, L, z], [0, 0, d], [0, H - L, 0], 3.2, 16, 2, 6); quad([W, L, z], [0, 0, d], [0, H - L, 0], 3.2, 16, 2, 6); quad([-W, H, z], [W * 2, 0, 0], [0, 0, d], 12, 3.2, 6, 2); quad([-W, L, z], [W * 2, 0, 0], [0, 0, d], 12, 3.2, 6, 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -188,7 +191,7 @@ function net(scene, s) {             // filet : cordage dessiné par le shader, 
 }
 
 // ---------- Panneaux du score : volets qui pivotent en cascade ----------
-function flapPanel(scene, team, x, y, k = 1) {
+export function flapPanel(scene, team, x, y, k = 1) {
   const N = 14, W = 7.9, H = 6.7, paint = (n) => { const c = document.createElement('canvas'); c.width = 512; c.height = 434; const g = c.getContext('2d'); g.fillStyle = '#15181c'; g.fillRect(0, 0, 512, 434); for (let i = 0; i < N; i++) { const k = 434 / N, l = g.createLinearGradient(0, i * k, 0, (i + 1) * k); l.addColorStop(0, 'rgba(255,255,255,.12)'); l.addColorStop(0.2, 'rgba(255,255,255,.03)'); l.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = l; g.fillRect(0, i * k, 512, k); } g.fillStyle = TEAM[team].hex; g.fillRect(0, 0, 512, 434 / N * 1); g.fillRect(0, 434 - 434 / N, 512, 434 / N); g.fillStyle = '#fbf7ea'; g.font = '800 400px "Barlow Condensed","Arial Narrow",Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 256, 232, 480); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const p = [], u = [], c = [], sd = []; for (let i = 0; i < N; i++) { const h = H / N, y0 = H / 2 - (i + 1) * h, y1 = y0 + h * 0.96, cy = y0 + h / 2; for (const b of [0, 1]) for (const [a, e] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const px = (a - 0.5) * W, py = e ? y1 : y0; p.push(px, b ? 2 * cy - py : py, b ? -0.03 : 0.03); u.push(a, 1 - (i + 1 - e) / N); c.push(cy, i / N); sd.push(b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('ci', new THREE.Float32BufferAttribute(c, 2)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1));

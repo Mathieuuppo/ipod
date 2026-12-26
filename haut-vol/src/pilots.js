@@ -38,6 +38,7 @@ function teamParts(team) {           // cinq pièces articulées, répétées po
   return { coat: t.build(), num: n.build(), hull: h.build(), wingR: wing(1).build(), wingL: wing(-1).build(), body: b.build(), head: k.build(), arm: a.build() };
 }
 
+export const ROSTER = [NAMES, NAMES2];
 export function buildPilots(scene, tex) {
   const mat = pbr(null, { vertexRM: true, normalMap: tex.cloth.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), envMap: scene.environment, envMapIntensity: 0.95, gloss: 0.5, key: 'pilot' });
   const coatMat = pbr(null, { side: THREE.DoubleSide, normalMap: tex.cloth.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.86, key: 'coat', patch: (s) => { s.uniforms.uT = T; s.vertexShader = 'attribute vec2 rm; uniform float uT;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>

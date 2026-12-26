@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fullscreen, quadMat } from './textures.js';
 import { buildLUT, LUT_GLSL } from './lut.js';
-import { SUN, sunGLSL } from './world.js';
+import { A, SUN, sunGLSL } from './arena.js';
 
 const H = 'precision highp float; in vec2 vUv; out vec4 o; ';
 export class Post {
@@ -33,7 +33,7 @@ export class Post {
     this.mC = quadMat(H + `precision highp sampler3D; uniform sampler3D lut; uniform sampler2D t,b,g,a,v; uniform vec2 px,s; uniform float sp,time,ray,aoK,fade,warm,vk,sh; ${LUT_GLSL}
       void main(){ vec2 q=vUv-.5; float r=dot(q,q); vec3 c; if(sp>.02){ c=vec3(0.); float w=0.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); for(int i=0;i<10;i++){ float f=(float(i)+j)/10.; c+=min(texture(t,vUv-q*f*sp*r*.42).rgb,vec3(20.)); w+=1.; } c/=w; } else if(sh<=0.) c=texture(t,vUv).rgb; else { c=texture(t,vUv).rgb; vec3 n1=texture(t,vUv+vec2(px.x,0.)).rgb,n2=texture(t,vUv-vec2(px.x,0.)).rgb,n3=texture(t,vUv+vec2(0.,px.y)).rgb,n4=texture(t,vUv-vec2(0.,px.y)).rgb; vec3 mn=min(c,min(min(n1,n2),min(n3,n4))),mx=max(c,max(max(n1,n2),max(n3,n4))); vec3 w=-sqrt(clamp(min(mn,2.-mx)/max(mx,1e-3),0.,1.))*.13; c=max((c+(n1+n2+n3+n4)*w)/(1.+4.*w),0.); }
       if(aoK>0.){ vec2 as=texture(a,vUv).rg; float ao=as.r; c*=mix(vec3(.5,.53,.62),vec3(1.),as.g); c*=mix(vec3(1.),mix(vec3(.17,.14,.17),vec3(1.),ao),aoK); }
-      c+=texture(b,vUv).rgb*.17; c+=texture(g,vUv).rgb*vec3(1.,.62,.36)*ray; if(vk>0.) c+=texture(v,vUv).r*vec3(1.,.60,.34)*vk; c*=1.-r*.62; c=lut3(c*mix(vec3(1.),vec3(1.12,1.,.82),warm)); float l=c.g; float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*91.,vec2(12.9898,78.233)))*43758.5453)-.5; c+=n*(.018*(1.-l)+.004); o=vec4(c*fade,1.); }`, { t: U(null), b: U(null), g: U(null), a: U(null), px: px(), s: px(), sp: U(0), time: U(0), ray: U(0), aoK: U(0), fade: U(1), warm: U(0), v: U(null), vk: U(0), sh: U(1), lut: U(buildLUT(1.6)) });
+      c+=texture(b,vUv).rgb*.17; c+=texture(g,vUv).rgb*${A.ray}*ray; if(vk>0.) c+=texture(v,vUv).r*${A.vol}*vk; c*=1.-r*.62; c=lut3(c*mix(vec3(1.),vec3(1.12,1.,.82),warm)); float l=c.g; float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*91.,vec2(12.9898,78.233)))*43758.5453)-.5; c+=n*(.018*(1.-l)+.004); o=vec4(c*fade,1.); }`, { t: U(null), b: U(null), g: U(null), a: U(null), px: px(), s: px(), sp: U(0), time: U(0), ray: U(0), aoK: U(0), fade: U(1), warm: U(0), v: U(null), vk: U(0), sh: U(1), lut: U(buildLUT(A.exposure, 33, A.index)) });
     this.useAO = true;
   }
   resize(w, h) { this.w = w; this.h = h; const S = (t, k) => t.setSize(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k))); S(this.scene, 1); this.b.forEach((t, i) => S(t, this.bk * 2 ** i)); this.u.forEach((t, i) => S(t, this.bk * 2 ** i)); this.ray.forEach((t) => S(t, 4)); S(this.ao, 2); S(this.aoB, 2); this.vol.forEach((t) => S(t, 4)); }

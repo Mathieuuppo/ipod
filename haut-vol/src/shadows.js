@@ -3,15 +3,17 @@ import * as THREE from 'three';
 
 export const SH = { map: { value: null }, mat: { value: new THREE.Matrix4() } };   // cascade large, relue par l'herbe et le public lointain
 
-export function installShadows(q, sunGLSL) {
-  const C = THREE.ShaderChunk, taps = [5, 9, 16][q], search = [0, 5, 8][q];
+let ORIG = null;
+export function installShadows(q, sunGLSL, clouds = 0.56) {
+  const C = THREE.ShaderChunk; ORIG ??= { common: C.common, shadowmap_pars_fragment: C.shadowmap_pars_fragment, lights_fragment_begin: C.lights_fragment_begin }; Object.assign(C, ORIG);   // réinstallable à chaque changement de stade
+  const taps = [5, 9, 16][q], search = [0, 5, 8][q];
   C.common += `
 #ifndef HV_CLOUD
 #define HV_CLOUD
 #define HV_SUN ${sunGLSL}
 uniform sampler2D hvNoise;
 // une texture de nuages qui défile, projetée dans l'axe du soleil
-float cloudShade(vec3 w,float t){ return 1.-.56*texture2D(hvNoise,(w.xz-HV_SUN.xz/HV_SUN.y*w.y)/520.+t*vec2(.0052,.0031)).r; }
+float cloudShade(vec3 w,float t){ return 1.-${clouds.toFixed(2)}*texture2D(hvNoise,(w.xz-HV_SUN.xz/HV_SUN.y*w.y)/520.+t*vec2(.0052,.0031)).r; }
 #endif
 `;
   C.shadowmap_pars_fragment += `

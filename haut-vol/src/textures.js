@@ -11,6 +11,10 @@ vec3 vor(vec2 p, vec2 per){ vec2 i=floor(p), f=fract(p); float a=9.,b=9.,id=0.; 
 `;
 // chaque recette écrit : A = albédo linéaire, R = rugosité, H = hauteur (m)
 const RECIPES = {
+  marble: [4, 1024, 1.0, `                                   // grand appareil de marbre pâle, veines et joints fins
+    float rows=4.; float y=uv.y*rows, ro=floor(y), cn=2.; float x=uv.x*cn+mod(ro,2.)*.5; float ci=mod(floor(x),cn); vec2 f=vec2(fract(x),fract(y)); float id=h1(vec2(ci,ro)+5.); vec2 e=min(f,1.-f)/vec2(cn,rows)*4.; float edge=smoothstep(.006,.022,min(e.x,e.y));
+    float w=fb(uv+id*.37,vec2(4,4),5); float v1=abs(fb(uv+w*.35+id,vec2(5,5),4)-.5), v2=abs(fb(uv.yx+w*.3,vec2(11,11),3)-.5); float ve=smoothstep(.045,0.,v1)*.75+smoothstep(.03,0.,v2)*.3; float n=fb(uv,vec2(40,40),3);
+    A=mix(vec3(.50,.52,.57),vec3(.70,.71,.73),w*.7+id*.4); A=mix(A,vec3(.24,.28,.38),ve*.62); A*=.92+.16*n; A=mix(vec3(.17,.18,.22),A,edge); R=mix(.62,.30+.22*n,edge); H=edge*.016+n*.0016+id*.003;`],
   plank: [2, 1024, 1.0, `
     float n=8.; float id=floor(uv.y*n), v=fract(uv.y*n); float r=h1(vec2(id,3.));
     vec2 g=vec2(uv.x+r,uv.y); float w=fb(g,vec2(3,16),4);
@@ -49,9 +53,9 @@ export function fullscreen(renderer, target, material) {
 }
 export const quadMat = (fragmentShader, uniforms = {}, extra = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, depthTest: false, depthWrite: false, vertexShader: 'out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, ...extra });
 
-export function bakeMaterials(renderer, scale = 1) {
+export function bakeMaterials(renderer, scale = 1, only = null) {
   const out = {}, tmp = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  for (const [name, [size, res, bump, code]] of Object.entries(RECIPES)) {
+  for (const [name, [size, res, bump, code]] of Object.entries(RECIPES)) { if (only && !only.includes(name)) continue;
     const px = Math.max(256, res * scale), mk = (srgb) => new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace });
     const head = `precision highp float; in vec2 vUv; out vec4 o; ${NOISE} void surf(vec2 uv, out vec3 A, out float R, out float H){ ${code} }`;
     // 1) hauteur et rugosité ; 2) albédo ; 3) relief ; 4) une seule texture pour l'occlusion (R), la rugosité (V) et les creux (B)

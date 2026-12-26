@@ -1,34 +1,20 @@
 // Ciel, plaine, forêt, chemin, ruisseau et pont.
 import * as THREE from 'three';
 import { Geo, col } from './geo.js';
+import { A, SUN, SUN_COLOR, sunGLSL, glv, T } from './arena.js';
 import { F } from './sim.js';
 import { AO_SIZE } from './bake.js';
 import { SH } from './shadows.js';
 import { NOISE, NOISE_U, coverageTexture, fullscreen, quadMat, pbr, foliageTexture } from './textures.js';
 
-export const SUN = new THREE.Vector3(-0.66, 0.48, -0.58).normalize();
-export const SUN_COLOR = new THREE.Color(1.0, 0.68, 0.40);
-const glv = (v) => `vec3(${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)})`;
-export const sunGLSL = glv(SUN);
-export const T = { value: 0 };   // temps partagé par les shaders
-
-// Brume dorée : la lumière diffuse davantage quand on regarde vers le soleil
-THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif';
-THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogP = mvPosition.xyz;\n#endif';
-THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; uniform float fogDensity; varying vec3 vFogP;\n#endif';
-// brume analytique : intégrale d'une densité qui décroît avec l'altitude. Rien avant 80 m, puis le bleu s'installe avec la distance.
-THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
-{ float fd=length(vFogP); vec3 fw=vFogP*mat3(viewMatrix)/fd; float dy=fw.y*fd*.011, dn=exp(-max(cameraPosition.y,0.)*.011)*(abs(dy)>.001?(1.-exp(-dy))/dy:1.);
-  vec3 ft=exp(-fogDensity*max(fd-80.,0.)*dn*vec3(.86,1.,1.16)); float fs=max(dot(fw,${glv(SUN)}),0.);
-  gl_FragColor.rgb=gl_FragColor.rgb*ft+(fogColor+vec3(.66,.28,.09)*pow(fs,5.))*(1.-ft); }
-#endif`;
+export { SUN, SUN_COLOR, sunGLSL, T };
 
 // taches de la pelouse, partagées par le sol et les brins : x teinte, y bande de tonte, z zone sèche, w terre usée
-const TURF = `vec4 turf(vec2 p){ vec4 n=texture2D(hvNoise,p/61.), m=texture2D(hvNoise,p/211.+.37); float st=smoothstep(-.3,.3,sin((p.y+(n.b-.5)*1.5+(m.g-.5)*2.4)*.3927)); st=mix(.5,st,.62+.38*smoothstep(.2,.7,m.b));
+export const TURF = `vec4 turf(vec2 p){ vec4 n=texture2D(hvNoise,p/61.), m=texture2D(hvNoise,p/211.+.37); float st=smoothstep(-.3,.3,sin((p.y+(n.b-.5)*1.5+(m.g-.5)*2.4)*.3927)); st=mix(.5,st,.62+.38*smoothstep(.2,.7,m.b));
   float dry=smoothstep(.55,.86,m.b*.55+n.g*.45); float gz=abs(p.y)-${(F.GOAL_Z - 1).toFixed(1)}; float w=exp(-p.x*p.x/46.-gz*gz/13.)+.55*exp(-dot(p,p)/5.)+.32*exp(-p.x*p.x/160.-gz*gz/60.); return vec4(n.g*.55+m.g*.45,st,dry,smoothstep(.34,.82,w*(.5+n.a*.75+n.b*.35))); }`;
 export const GAO = { value: null };
 
-const SKY = /* glsl */`
+const SKY0 = /* glsl */`
 vec3 skyBase(vec3 d){ float y=max(d.y,0.), s=max(dot(d,SUN),0.);
   vec3 c=mix(vec3(.98,.47,.25),vec3(.44,.26,.31),smoothstep(0.,.20,y)); c=mix(c,vec3(.15,.17,.31),smoothstep(.12,.85,y));
   c+=vec3(1.,.42,.14)*.36*pow(s,7.)+vec3(1.,.62,.3)*.8*pow(s,30.); if(d.y<0.) c=mix(c,vec3(.17,.14,.06),smoothstep(0.,-.12,d.y)); return c; }
@@ -37,7 +23,7 @@ vec3 sky(vec3 d){ vec3 c=skyBase(d); if(d.y>.012){ vec2 p=d.xz/(d.y+.13)*vec2(.7
   if(a>0.){ vec2 l=normalize(SUN.xz)*.085; float sh=0.; for(int i=1;i<=5;i++) sh+=smoothstep(cov,cov+.2,cloudD(p+l*float(i)))*.2; float s=max(dot(d,SUN),0.); float lit=exp(-sh*2.1)*(1.-.35*smoothstep(cov+.1,cov+.3,n));
     vec3 k=mix(vec3(.19,.15,.23),vec3(1.12,.48,.32),lit); k+=vec3(1.,.55,.25)*pow(s,10.)*(1.-a*.7)*1.2; c=mix(c,k,a*smoothstep(.012,.12,d.y)*.96); } } return c; }`;
 
-export function buildSky(renderer, scene, q) {
+export function buildSky(renderer, scene, q, SKY = SKY0, body = '', pars = '') {
   const dir = SUN, head = `precision highp float; in vec2 vUv; out vec4 o; const vec3 SUN=${glv(dir)}; ${NOISE} ${SKY}`;
   const W = q ? 3072 : 2048, H = q ? 1024 : 640;
   const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping });
@@ -49,18 +35,18 @@ export function buildSky(renderer, scene, q) {
   fullscreen(renderer, eq, m); m.dispose(); eq.texture.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(eq.texture).texture; pm.dispose();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sky: { value: rt.texture } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sky: { value: rt.texture }, uT: T, hvNoise: NOISE_U },
     vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    fragmentShader: `uniform sampler2D sky; varying vec3 d; void main(){ vec3 n=normalize(d); float u=atan(n.z,n.x)/6.2831853; vec2 g=vec2(u,sqrt(clamp((n.y+.06)/1.06,0.,1.))); vec3 c=textureLod(sky,g,0.).rgb; float s=dot(n,${glv(dir)}); c+=vec3(1.,.70,.42)*(smoothstep(.99935,.9996,s)*38.+pow(max(s,0.),900.)*4.); gl_FragColor=vec4(c,1.); }`,
+    fragmentShader: `uniform sampler2D sky,hvNoise; uniform float uT; varying vec3 d; ${pars} void main(){ vec3 n=normalize(d); float u=atan(n.z,n.x)/6.2831853; vec2 g=vec2(u,sqrt(clamp((n.y+.06)/1.06,0.,1.))); vec3 c=textureLod(sky,g,0.).rgb; float s=dot(n,${glv(dir)}); ${body || 'c+=vec3(1.,.70,.42)*(smoothstep(.99935,.9996,s)*38.+pow(max(s,0.),900.)*4.);'} gl_FragColor=vec4(c,1.); }`,
   }));
-  dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome); scene.fog = new THREE.FogExp2(new THREE.Color(0.43, 0.32, 0.37), 0.00085);
+  dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome); scene.fog = new THREE.FogExp2(new THREE.Color(...A.fog), A.density);
   return dome;
 }
 
 // ---------- Relief ----------
 const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; }
+export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; }
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9) * 0.17;
 export const streamX = (z) => -152 + 13 * Math.sin(z * 0.018) + 5 * Math.sin(z * 0.043 + 1);
 export const pathZ = (x) => 24 * Math.sin((x + 76) * 0.0165) * S(0, 60, -(x + 76));
@@ -202,7 +188,7 @@ function terrain(scene, tex, gmap, q) {
 }
 
 // brins d'herbe autour de la caméra, visibles seulement à basse altitude
-function grassBlades(scene, n) {
+export function grassBlades(scene, n) {
   const g = new THREE.InstancedBufferGeometry(), P = [], U = [], I = []; for (let b = 0; b < 3; b++) { const a = b * 2.1, x = Math.cos(a) * 0.06, z = Math.sin(a) * 0.06, dx = Math.cos(a + 1.2) * 0.028, dz = Math.sin(a + 1.2) * 0.028, o = P.length / 3; P.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + dx * 0.6 + x, 0.55, z + dz * 0.6 + z, x - dx * 0.6 + x, 0.55, z - dz * 0.6 + z, x * 4.5, 1, z * 4.5); U.push(0, 0, 0.55, 0.55, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('h', new THREE.Float32BufferAttribute(U, 1)); g.setIndex(I);
   const R = new Float32Array(n * 3); for (let i = 0; i < R.length; i++) R[i] = Math.random(); g.setAttribute('r', new THREE.InstancedBufferAttribute(R, 3)); g.instanceCount = n; g.userData.n = n;
@@ -214,12 +200,12 @@ function grassBlades(scene, n) {
 ${TURF}
 void main(){ const float D=44.; vec2 b=r.xy*D; vec2 w=uC.xz+mod(b-uC.xz+D*.5,D)-D*.5; float dd=length(w-uC.xz)/(D*.5); float ov=pow(abs(w.x)/${(F.A + 1.5).toFixed(1)},2.4)+pow(abs(w.y)/${(F.B + 1.5).toFixed(1)},2.4), pit=step(ov,1.); vec4 tf=turf(w);
  // fondu : les brins raccourcissent avec la distance et la hauteur de vue, le sol détaillé prend le relais
- float s=mix(.58,.17,pit)*(.6+r.z*.8)*(1.-smoothstep(.45,1.,dd))*uH*(1.-.9*tf.w*pit); if(w.x<-90.&&abs(w.y)<40.||w.x<-118.||(ov>1.&&ov<1.75)) s=0.;
+ float s=mix(.58,.17,pit)*(.6+r.z*.8)*(1.-smoothstep(.45,1.,dd))*uH*(1.-.9*tf.w*pit); if(w.x<-90.&&abs(w.y)<40.||w.x<-118.||(ov>1.&&ov<${A.index ? '1e9' : '1.75'})) s=0.;
  float a=r.z*40.; vec3 p=position; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; p.xz*=(.65+s)*smoothstep(0.,.09,s); p.y*=s;
  float gu=texture2D(hvNoise,w*.013-uT*vec2(.045,.027)).b; p.xz+=vec2(.8,.5)*(.10+.75*gu*gu+.10*sin(uT*4.+w.x*.9+w.y*.7+r.z*6.))*h*h*s; p.y*=1.-.25*gu*h;
  vec4 sc=sM*vec4(w.x,.3,w.y,1.); float L=step(sc.z-.0012,unpackRGBAToDepth(texture2D(sm,sc.xy)))*cloudShade(vec3(w.x,0.,w.y),uT); vec3 e=normalize(vec3(w.x,0.,w.y)-cameraPosition); float bk=pow(max(dot(e,HV_SUN),0.),3.);
  vec3 lo=mix(vec3(.08,.115,.022),mix(vec3(.05,.10,.018),vec3(.075,.13,.024),tf.y),pit), hi=mix(vec3(.46,.40,.12),mix(vec3(.19,.32,.055),vec3(.27,.41,.075),tf.y),pit); hi=mix(hi,vec3(.62,.52,.20),tf.z*.7);
- vCol=mix(lo,hi,h)*(.7+.6*r.z)*mix(vec3(.26,.32,.42),vec3(1.25,.98,.70),L); vBk=mix(vec3(.62,.78,.10),vec3(.9,.72,.2),tf.z)*bk*h*L*1.25;   // lumière qui traverse le brin à contre-jour
+ vCol=mix(lo,hi,h)*(.7+.6*r.z)*mix(${A.blades[0]},${A.blades[1]},L); vBk=mix(vec3(.62,.78,.10),vec3(.9,.72,.2),tf.z)*bk*h*L*1.25;   // lumière qui traverse le brin à contre-jour
  vec4 mvPosition=viewMatrix*vec4(vec3(w.x,0.,w.y)+p,1.); gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`, fragmentShader: `centroid varying vec3 vCol,vBk;

@@ -13,16 +13,16 @@ export function agx(c, exposure) {
   let v = mul(INSET, mul(TO2020, c.map((x) => x * exposure))).map((x) => curve(cl((Math.log2(Math.max(x, 1e-10)) + 12.47393) / 16.5)));
   return mul(FROM2020, mul(OUTSET, v).map((x) => Math.max(0, x) ** 2.2)).map(cl);
 }
-export function grade(c) {
+export function grade(c, night = 0) {
   let l = L(c); c = c.map((x) => Math.max(0, l + (x - l) * 1.27));                       // AgX désature : on rend la couleur
   c = c.map((x) => Math.max(0, 1.2 * x ** 1.36 - 0.003)); l = L(c);                    // contraste, et pied de courbe posé sur le vrai noir
-  const w = S(0.03, 0.5, l), lo = [0.97, 0.97, 1.06], hi = [1.06, 0.995, 0.92]; c = c.map((x, i) => x * (lo[i] + (hi[i] - lo[i]) * w));   // ombres froides, lumières chaudes
+  const w = S(0.03, 0.5, l), lo = night ? [0.86, 0.96, 1.16] : [0.97, 0.97, 1.06], hi = night ? [1.02, 1.0, 0.99] : [1.06, 0.995, 0.92]; c = c.map((x, i) => x * (lo[i] + (hi[i] - lo[i]) * w));   // ombres froides, lumières chaudes
   return c.map((x) => (x > 0.8 ? 0.8 + 0.2 * (1 - Math.exp(-(x - 0.8) / 0.2)) : x));    // épaule douce
 }
 export const LUT_GLSL = 'vec3 lut3(vec3 c){ vec3 u=clamp((log2(max(c,vec3(1e-5)))+11.)/16.,0.,1.); return texture(lut,u*(32./33.)+.5/33.).rgb; }';
 
-export function buildLUT(exposure = 1.6, N = 33) {
+export function buildLUT(exposure = 1.6, N = 33, night = 0) {
   const d = new Uint8Array(N * N * N * 4), ax = Array.from({ length: N }, (_, i) => (i ? 2 ** (i / (N - 1) * 16 - 11) : 0)); let k = 0;
-  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { for (const x of grade(agx([ax[r], ax[g], ax[b]], exposure))) d[k++] = Math.round(255 * cl(x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)); d[k++] = 255; }
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { for (const x of grade(agx([ax[r], ax[g], ax[b]], exposure), night)) d[k++] = Math.round(255 * cl(x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)); d[k++] = 255; }
   const t = new THREE.Data3DTexture(d, N, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }

@@ -5,6 +5,7 @@ import { pbr, NOISE_U } from './textures.js';
 import { sunGLSL, T } from './arena.js';
 import { GAO, TURF, buildSky, grassBlades, noise } from './world.js';
 import { AO_SIZE, Occlusion, bakedChunks } from './bake.js';
+import { Beams, bakeLight } from './lightvol.js';
 import { buildCrowd } from './crowd.js';
 import { PER, TEAM, WIND, flag, flapPanel, hang, net, rim } from './stadium.js';
 import { F } from './sim.js';
@@ -81,7 +82,7 @@ export function buildCelesteWorld(renderer, scene, tex, q) {
 
 // ---------- Tribunes, flèches et portique ----------
 export function buildCeleste(renderer, scene, tex, q) {
-  const marble = new Geo(), stone = new Geo(), metal = new Geo(), cloth = new Geo(), glow = new Geo(), seats = [], fans = [], blobs = [], lamps = [];
+  const marble = new Geo(), stone = new Geo(), metal = new Geo(), cloth = new Geo(), glow = new Geo(), seats = [], fans = [], blobs = [], lamps = [], heads = [];
   marble.bevel = q ? 0.05 : 0; marble.grain = stone.grain = false; metal.rm = [0.3, 0.95]; metal.color = GOLD; cloth.rm = [0.85, 0]; glow.color = ICE;
   const nb = 104, len = PER / nb, sg = q ? 10 : 7, P = (s, d, y) => { const r = rim(s, d); return [r[0], y, r[1]]; }, lamp = (p, c, k = 1) => lamps.push([...p, ...c, k]);
   const open = (s) => { const [x, z] = rim(s), az = Math.abs(z), ax = Math.abs(x); return az < 8 || Math.abs(az - 66) < 4.6 && ax > 30; }, high = (s) => { const az = Math.abs(rim(s)[1]); return az > 9.5 && az < 58; };
@@ -120,7 +121,7 @@ export function buildCeleste(renderer, scene, tex, q) {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, C = Math.cos(a), Z = Math.sin(a); for (const [y, r, H] of [[h * 0.12, 4.02, h * 0.1], [h * 0.4, 3.0, h * 0.14], [h * 0.68, 2.08, h * 0.1]]) { glow.at(C * r, y + H / 2, Z * r, -a).box(0, 0, 0, 0.16, H, 0.62, { c: i % 2 ? WARM.map((x) => x * 0.62) : ICE.map((x) => x * 0.5) }).pop(); }
       if (i % 2 === 0) { const b = a + Math.PI / 8; marble.at(Math.cos(b) * 4.3, 0, Math.sin(b) * 4.3, -b).beam([0.9, -1, 0], [0, h * 0.3, 0], 0.8, 1.3).pop(); marble.at(Math.cos(b) * 3.6, 0, Math.sin(b) * 3.6).lathe([[0.4, h * 0.62 + 1.4], [0.3, h * 0.62 + 4.4], [0.04, h * 0.62 + 6.8]], 5).pop(); } }
     crystal(glow, 0, h - 0.4, 0, 1.15, 7, c); if (banner) hang(cloth, -1.5, 4.55, h * 0.3 + 0.2, 3, h * 0.24, banner); all.forEach((g) => g.pop().pop()); lamp([x, base + h + 2.6, z], c, 5.5); blobs.push([x, z, 7 * k, 0.6]); };
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { let best = 0, bd = 1e9; for (let s = 0; s < PER; s += 0.5) { const [x, z] = rim(s); if (Math.sign(x) !== sx || Math.sign(z) !== sz || Math.abs(x) < 26) continue; const d = Math.abs(Math.abs(z) - 66); if (d < bd) { bd = d; best = s; } } const [x, z, nx, nz] = rim(best, D0 + 8); spire(x, z, Math.atan2(-nx, -nz), 1.12, 58, sz > 0 ? BLUE : FIRE, sz > 0 ? COB : SAF); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { let best = 0, bd = 1e9; for (let s = 0; s < PER; s += 0.5) { const [x, z] = rim(s); if (Math.sign(x) !== sx || Math.sign(z) !== sz || Math.abs(x) < 26) continue; const d = Math.abs(Math.abs(z) - 66); if (d < bd) { bd = d; best = s; } } const [x, z, nx, nz] = rim(best, D0 + 8); spire(x, z, Math.atan2(-nx, -nz), 1.12, 58, sz > 0 ? BLUE : FIRE, sz > 0 ? COB : SAF); const h = [x - nx * 5, 40.5, z - nz * 5]; heads.push(h); metal.beam([x - nx * 3, 39.4, z - nz * 3], h, 0.7, 0.9); glow.ball(...h, 0.75, 0.75, 0.75, 10, 7, { c: [4, 4.2, 4.6] }); lamp(h, [2.4, 2.7, 3.2], 3); }
 
   // ---------- Portique d'entrée (ouest) et tour du score (est) ----------
   const WX = -F.A - D0 - 9, EX = F.A + D0 + 6.2 * 1.25, KS = 1.25;
@@ -136,20 +137,24 @@ export function buildCeleste(renderer, scene, tex, q) {
 
   // ---------- Occlusion, matières ----------
   const occ = new Occlusion([marble, stone]); GAO.value = occ.ground(blobs);
+  // le liseré lumineux de la palissade éclaire aussi le bas des tribunes et la pelouse
+  for (let i = 0; i < nb; i++) { const s = (i + 0.5) * len, p = P(s, D0 - 0.9, 1.6); lamps.push([...p, ...(p[2] > 0 ? BLUE : FIRE), 0.5, 1]); if (high(s)) lamps.push([...P(s, D2 - 2.1, Y2 + 0.2), ...(p[2] > 0 ? BLUE : FIRE), 0.35, 1]); }
+  bakeLight(occ, lamps, q); const beams = new Beams(scene, heads, T, NOISE_U);
   const mats = { marble: pbr(tex.marble, { baked: true, key: 'mb', normalScale: new THREE.Vector2(0.8, 0.8) }), stone: pbr(tex.stone, { baked: true, key: 'st' }), metal: pbr(null, { baked: true, vertexRM: true, emissive: '#7a4508', emissiveIntensity: 0.55 }), cloth: pbr(tex.cloth, { baked: true, side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.5, 1.5), key: 'wind', ...WIND }) }; let tris = glow.tris;
   for (const [n, g] of Object.entries({ marble, stone, metal, cloth })) { tris += g.tris; for (const b of bakedChunks(g, occ, n === 'marble' || n === 'stone')) { const m = new THREE.Mesh(b, mats[n]); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); } g.p = g.n = g.u = g.c = g.m = null; }
-  scene.add(new THREE.Mesh(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const led = { value: 0 }, gm = new THREE.MeshBasicMaterial({ vertexColors: true }); gm.onBeforeCompile = (s) => { s.uniforms.uT = T; s.uniforms.led = led; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uT,led;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(1.,.25+2.1*pow(.5+.5*sin(abs(vW.z)*.16-uT*9.),3.),min(1.,led*3.));'); };   // vague lumineuse après un but
+  scene.add(new THREE.Mesh(glow.build(), gm));
 
   // halos des lampes : un seul appel de dessin
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap((l) => l.slice(0, 3)), 3)); hg.setAttribute('col', new THREE.Float32BufferAttribute(lamps.flatMap((l) => l.slice(3, 7)), 4));
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(lamps.filter((l) => !l[7]).flatMap((l) => l.slice(0, 3)), 3)); hg.setAttribute('col', new THREE.Float32BufferAttribute(lamps.filter((l) => !l[7]).flatMap((l) => l.slice(3, 7)), 4));
   const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: T, px: { value: 500 }, cheer: { value: 0 } }, vertexShader: 'attribute vec4 col; uniform float uT,px,cheer; varying vec3 c; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); q.z+=.6; gl_Position=projectionMatrix*q; float d=-q.z; c=col.rgb*(.115+.02*sin(uT*2.+position.x*3.+position.z))*(1.+cheer*1.4*(.5+.5*sin(uT*9.+position.z*.12)))*smoothstep(2.,9.,d)*exp(-d*.0022); gl_PointSize=clamp(px*(1.5+col.a*1.3)/d,2.,150.); }', fragmentShader: 'varying vec3 c; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float g=(1.-r); gl_FragColor=vec4(c*(g*g*g*.55+exp(-r*26.)*1.2),1.); }' }); const halo = new THREE.Points(hg, hm); halo.frustumCulled = false; halo.renderOrder = 4; scene.add(halo);
 
   // astrolabe : trois anneaux d'or qui tournent au-dessus du stade autour d'une étoile captive
   const gold = new THREE.MeshStandardMaterial({ color: '#d9a845', roughness: 0.28, metalness: 0.95, emissive: '#8a5010', emissiveIntensity: 0.7 }), rings = [44, 36, 28].map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.95 - i * 0.12, 6, q ? 110 : 72), gold); m.position.y = 100; scene.add(m); return m; }), core = new THREE.Mesh(new THREE.IcosahedronGeometry(4.2, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 3.0, 1.7) })); core.position.y = 100; scene.add(core);
   const crowd = buildCrowd(renderer, scene, seats, fans, q, TEAM, occ); let swing = 0;
-  return { tris, nets, panels, crowd,
+  return { tris, nets, panels, crowd, beams,
     setScore(a, b, animate = true) { panels[0].set(a, animate); panels[1].set(b, animate); if (animate) swing = 1; },
     ripple(side, x, y) { nets[side].material.uniforms.hit.value.set(x, y, 1); },
-    update(dt, h = 500) { const t = T.value; swing = Math.max(0, swing - dt / 6); hm.uniforms.cheer.value = swing; hm.uniforms.px.value = h; rings[0].rotation.set(1.25 + 0.12 * Math.sin(t * 0.1), t * 0.05, 0); rings[1].rotation.set(0.7, -t * 0.08, 0.6); rings[2].rotation.set(t * 0.11, 0.5, 1.1); core.rotation.y = t * 0.3; panels.forEach((p) => p.update(dt)); nets.forEach((n) => { n.material.uniforms.hit.value.z *= Math.exp(-dt * 1.6); }); crowd.update(dt); } };
+    update(dt, h = 500) { const t = T.value; swing = Math.max(0, swing - dt / 6); hm.uniforms.cheer.value = led.value = swing; beams.update(dt, t); hm.uniforms.px.value = h; rings[0].rotation.set(1.25 + 0.12 * Math.sin(t * 0.1), t * 0.05, 0); rings[1].rotation.set(0.7, -t * 0.08, 0.6); rings[2].rotation.set(t * 0.11, 0.5, 1.1); core.rotation.y = t * 0.3; panels.forEach((p) => p.update(dt)); nets.forEach((n) => { n.material.uniforms.hit.value.z *= Math.exp(-dt * 1.6); }); crowd.update(dt); } };
 }
 

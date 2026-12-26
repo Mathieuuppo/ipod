@@ -4,6 +4,7 @@ import { Geo, col } from './geo.js';
 import { A, SUN, SUN_COLOR, sunGLSL, glv, T } from './arena.js';
 import { F } from './sim.js';
 import { AO_SIZE } from './bake.js';
+import { LV } from './lightvol.js';
 import { SH } from './shadows.js';
 import { NOISE, NOISE_U, coverageTexture, fullscreen, quadMat, pbr, foliageTexture } from './textures.js';
 
@@ -192,7 +193,7 @@ export function grassBlades(scene, n) {
   const g = new THREE.InstancedBufferGeometry(), P = [], U = [], I = []; for (let b = 0; b < 3; b++) { const a = b * 2.1, x = Math.cos(a) * 0.06, z = Math.sin(a) * 0.06, dx = Math.cos(a + 1.2) * 0.028, dz = Math.sin(a + 1.2) * 0.028, o = P.length / 3; P.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + dx * 0.6 + x, 0.55, z + dz * 0.6 + z, x - dx * 0.6 + x, 0.55, z - dz * 0.6 + z, x * 4.5, 1, z * 4.5); U.push(0, 0, 0.55, 0.55, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('h', new THREE.Float32BufferAttribute(U, 1)); g.setIndex(I);
   const R = new Float32Array(n * 3); for (let i = 0; i < R.length; i++) R[i] = Math.random(); g.setAttribute('r', new THREE.InstancedBufferAttribute(R, 3)); g.instanceCount = n; g.userData.n = n;
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: T, uC: { value: new THREE.Vector3() }, uH: { value: 1 }, sm: SH.map, sM: SH.mat, hvNoise: NOISE_U },
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: T, uC: { value: new THREE.Vector3() }, uH: { value: 1 }, sm: SH.map, sM: SH.mat, hvNoise: NOISE_U, ...LV },
     vertexShader: `attribute vec3 r; attribute float h; uniform float uT,uH; uniform vec3 uC; centroid varying vec3 vCol,vBk; uniform sampler2D sm; uniform mat4 sM;
 #include <common>
 #include <packing>
@@ -205,7 +206,7 @@ void main(){ const float D=44.; vec2 b=r.xy*D; vec2 w=uC.xz+mod(b-uC.xz+D*.5,D)-
  float gu=texture2D(hvNoise,w*.013-uT*vec2(.045,.027)).b; p.xz+=vec2(.8,.5)*(.10+.75*gu*gu+.10*sin(uT*4.+w.x*.9+w.y*.7+r.z*6.))*h*h*s; p.y*=1.-.25*gu*h;
  vec4 sc=sM*vec4(w.x,.3,w.y,1.); float L=step(sc.z-.0012,unpackRGBAToDepth(texture2D(sm,sc.xy)))*cloudShade(vec3(w.x,0.,w.y),uT); vec3 e=normalize(vec3(w.x,0.,w.y)-cameraPosition); float bk=pow(max(dot(e,HV_SUN),0.),3.);
  vec3 lo=mix(vec3(.08,.115,.022),mix(vec3(.05,.10,.018),vec3(.075,.13,.024),tf.y),pit), hi=mix(vec3(.46,.40,.12),mix(vec3(.19,.32,.055),vec3(.27,.41,.075),tf.y),pit); hi=mix(hi,vec3(.62,.52,.20),tf.z*.7);
- vCol=mix(lo,hi,h)*(.7+.6*r.z)*mix(${A.blades[0]},${A.blades[1]},L); vBk=mix(vec3(.62,.78,.10),vec3(.9,.72,.2),tf.z)*bk*h*L*1.25;   // lumière qui traverse le brin à contre-jour
+ vCol=mix(lo,hi,h)*(.7+.6*r.z)*(mix(${A.blades[0]},${A.blades[1]},L)${A.index ? '+spots(vec3(w.x,.2,w.y),vec3(0.,1.,0.))*.8' : ''}); vBk=mix(vec3(.62,.78,.10),vec3(.9,.72,.2),tf.z)*bk*h*L*1.25;   // lumière qui traverse le brin à contre-jour
  vec4 mvPosition=viewMatrix*vec4(vec3(w.x,0.,w.y)+p,1.); gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`, fragmentShader: `centroid varying vec3 vCol,vBk;

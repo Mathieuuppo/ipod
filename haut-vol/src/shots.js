@@ -12,6 +12,7 @@ const inside = (p, k = 1) => { const f = (Math.abs(p.x) / (F.A * k)) ** F.N + (M
 const doll = puppet(), P = new THREE.Vector3(), Q = new THREE.Vector3();
 
 function party(G, team, n = 3) {     // confettis depuis les tribunes, feux d'artifice au-dessus
+  G.stadium.beams?.party(team);
   for (let i = 0; i < n; i++) { const z = (team ? -1 : 1) * (14 + i * 22), side = i % 2 ? 1 : -1; G.fx.confetti({ x: side * 50, y: 11, z }, team, 120, [-side * 0.75, 1, 0], 13); }
   for (let i = 0; i < n + 1; i++) G.fx.firework({ x: (Math.random() - 0.5) * 110, y: 62 + Math.random() * 22, z: (Math.random() - 0.5) * 130 }, team, 0.15 + i * 0.32);
 }
@@ -19,7 +20,7 @@ function party(G, team, n = 3) {     // confettis depuis les tribunes, feux d'ar
 // ---------- Ouverture ----------
 export function opening(G) {
   const fly = new THREE.CatmullRomCurve3(A.fly.map(V3)), see = new THREE.CatmullRomCurve3(A.see.map(V3));
-  const team = (t) => ({ d: 4.3, in: () => { G.ui.title(''); G.ui.wipe(t); G.ui.squad(t); G.sound.play('sting'); G.stadium.crowd.cheer(t, 0.7); G.fx.confetti({ x: -26, y: 22, z: t ? -20 : 20 }, t, 70, [0.4, 0.6, 0], 8); G.fx.confetti({ x: 26, y: 22, z: t ? -20 : 20 }, t, 70, [-0.4, 0.6, 0], 8); }, out: () => G.ui.squad(-1),
+  const team = (t) => ({ d: 4.3, in: () => { G.ui.title(''); G.ui.wipe(t); G.ui.squad(t); G.sound.play('sting'); G.stadium.crowd.cheer(t, 0.7); G.stadium.beams?.party(t); G.fx.confetti({ x: -26, y: 22, z: t ? -20 : 20 }, t, 70, [0.4, 0.6, 0], 8); G.fx.confetti({ x: 26, y: 22, z: t ? -20 : 20 }, t, 70, [-0.4, 0.6, 0], 8); }, out: () => G.ui.squad(-1),
     pose: (time) => { const s = t ? -1 : 1; doll.ball.owner = null; doll.ball.pos.y = doll.ball.prev.y = 60; for (const p of doll.players) p.active = false; [3, 0, 2, 1, 4].forEach((slot, i) => { const o = i - 2; pose(doll.players[t * 5 + slot], o * 4.3 * s, 15 + Math.sin(time * 1.5 + i) * 0.18 - Math.abs(o) * 0.35, s * (20 + Math.abs(o) * 1.7), t ? Math.PI : 0, 0.04, Math.sin(time * 1.1 + i * 2) * 0.06, { speed: 15 }); }); return doll; },
     cam: (u) => { const s = t ? -1 : 1, x = mix(-7.5, 6.5, ease(u)) * s; G.look([x, 15.4 + u * 0.9, s * (20 - mix(7.2, 9.6, u))], [x * 0.62, 15.9, s * 21], s * mix(0.05, -0.04, u)); return mix(50, 44, u); } });
   return [

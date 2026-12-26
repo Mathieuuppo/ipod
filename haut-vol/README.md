@@ -1,6 +1,6 @@
 # Haut Vol
 
-Sport aérien en 3D pour téléphone, en paysage : cinq voltigeurs contre cinq, quatre minutes, un stade ovale dans la plaine.
+Sport aérien en 3D pour téléphone, en paysage : cinq voltigeurs contre cinq, quatre minutes, deux stades : Le Pré-aux-Vents (entraînement, prairie d'automne au couchant) et L'Arène Céleste (championnat, marbre et projecteurs au-dessus des nuages, la nuit).
 Three.js 0.170 est fourni dans `vendor/`. Aucune installation, aucune étape de construction ; tout le décor est généré par le code.
 
 ## Lancer le jeu
@@ -30,6 +30,10 @@ Le terminal affiche deux adresses. Sur le téléphone, connecté au même Wi-Fi 
 
 Pendant qu'une de tes passes est en l'air, TIR reste disponible : relâche avant la réception pour une reprise de première intention.
 
+## Cinématiques
+
+Ouverture avec présentation des équipes, décompte, buts (ralentis, public, buteur), course des éclaireurs, but en or, fin de match. Le chronomètre est gelé pendant ces séquences ; un appui ou **Passer** les coupe. Le décompte de départ ne se passe pas.
+
 ## Vérifier
 
 ```bash
@@ -49,3 +53,5 @@ Trois niveaux, Bas, Moyen et Élevé, choisis au premier lancement par une mesur
 - `src/shadows.js` : deux cascades d'ombres (CSM), pénombre variable (PCSS), ombres de nuages
 - `src/lut.js` : AgX et étalonnage cinéma dans une table 3D · `src/bake.js` : occlusion précalculée du stade · `src/crowd.js` : public détaillé de près, imposteurs au loin
 - `src/textures.js` : matières calculées sur le GPU · `src/post.js` : halo en demi-résolution, rayons, netteté ; en Élevé, occlusion écran, ombres de contact et lumière volumétrique · `src/geo.js` : constructeur de géométrie
+- `src/arena.js` : réglages de chaque stade · `src/celeste.js` : L'Arène Céleste · `src/lightvol.js` : éclairage global précalculé (occlusion des murs, un rebond) et projecteurs mobiles
+- `src/cine.js` : enregistreur et réalisateur · `src/shots.js` : découpage des plans · `src/fx.js` : confettis et feux d'artifice

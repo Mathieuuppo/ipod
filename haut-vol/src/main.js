@@ -6,6 +6,7 @@ import { installShadows, Sun } from './shadows.js';
 import { A, ARENAS, SUN, SUN_COLOR, sunGLSL, setArena, T } from './arena.js';
 import { buildSky, buildWorld } from './world.js';
 import { buildCeleste, buildCelesteWorld } from './celeste.js';
+import * as lightvol from './lightvol.js';
 import { Fx } from './fx.js';
 import { Director, Tape } from './cine.js';
 import * as shots from './shots.js';
@@ -30,7 +31,7 @@ async function boot(place) {
     const old = renderer, c = $('gl').cloneNode(false); await step(4, 'On change de stade'); $('gl').replaceWith(c); old.dispose(); old.forceContextLoss(); renderer = post = null; }
   layout(); await step(12, 'Mise en place du rendu');
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('Le téléphone a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
-  { const m = store.get('qm'); auto = !(m >= 0 && m <= 2 && m !== null && m !== ''); q = auto ? guess() : +m; } installShadows(q, sunGLSL, A.clouds); noiseTexture();
+  { const m = store.get('qm'); auto = !(m >= 0 && m <= 2 && m !== null && m !== ''); q = auto ? guess() : +m; } installShadows(q, sunGLSL, A.clouds, place === 1 ? lightvol : null); noiseTexture();
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, A.steps[0]); const sky = place === 1, tex = bakeMaterials(renderer, q ? 1 : 0.5, sky ? ['marble', 'stone', 'cloth', 'grass'] : null);
   await step(38, A.steps[1]); if (!sky) buildSky(renderer, scene, q); scene.environmentIntensity = A.env;
   sun = new Sun(scene, SUN, SUN_COLOR, A.power, q); scene.add(new THREE.HemisphereLight(...A.hemi));
@@ -109,7 +110,7 @@ function events(ev) {
     else if (e.type === 'knock') { sound.play('knock'); shake = Math.max(shake, e.player === sim.me || e.by === sim.me ? 1 : 0.25); toast(mine ? 'Ballon perdu sur la charge' : 'Ballon arraché !', 1.4); } else if (e.type === 'missed' && e.player === sim.me) toast('Charge manquée', 1.2);
     else if (e.type === 'save') { sound.play('save'); if (e.keeper) toast(mine ? 'Arrêt de ton gardien !' : 'Arrêt du gardien', 1.4); } else if (e.type === 'post') sound.play('post'); else if (e.type === 'sprint' && e.player === sim.me) sound.play('sprint'); else if (e.type === 'gate') { if (near) sound.play('gate'); } else if (e.type === 'race') { sound.play('race'); if (mode === 'match') { const back = () => { cam.from(0.55); toast('Course des éclaireurs : touche le portrait pour la voler', 4); }; cinema(shots.race(G, e.gates), back, back); } } else if (e.type === 'raceEnd') toast('La rafale retombe');
     else if (e.type === 'corridor') { sound.play('corridor'); toast(e.team === 0 ? 'Couloir de vent ouvert : fonce !' : 'Safran ouvre le couloir de vent', 3); } else if (e.type === 'golden') { sound.play('horn'); const back = () => { cam.from(0.55); toast('Égalité : le prochain but décide du match', 4); }; cinema(shots.golden(G), back, back); }
-    else if (e.type === 'goal') { const s = e.team === 0 ? 0 : 1; if (!sim.training) stadium.setScore(...sim.score); stadium.ripple(s, sim.ball.pos.x, sim.ball.pos.y); stadium.crowd.cheer(e.team, 1.1); sound.cheer(1); sound.bell(); goalAt = { x: sim.ball.pos.x, y: sim.ball.pos.y, z: sim.ball.pos.z, by: e.by }; input.reset(); cam.from(0.6); if (mode === 'match') scored(e); else { ui.title('But !', '', 'goal t0'); fx.confetti({ x: 0, y: 14, z: goalAt.z * 0.86 }, 0, 160); } }
+    else if (e.type === 'goal') { const s = e.team === 0 ? 0 : 1; if (!sim.training) stadium.setScore(...sim.score); stadium.beams?.party(e.team); stadium.ripple(s, sim.ball.pos.x, sim.ball.pos.y); stadium.crowd.cheer(e.team, 1.1); sound.cheer(1); sound.bell(); goalAt = { x: sim.ball.pos.x, y: sim.ball.pos.y, z: sim.ball.pos.z, by: e.by }; input.reset(); cam.from(0.6); if (mode === 'match') scored(e); else { ui.title('But !', '', 'goal t0'); fx.confetti({ x: 0, y: 14, z: goalAt.z * 0.86 }, 0, 160); } }
     else if (e.type === 'restart') { dir.stop(false); clean(); cam.from(0.7); if (mode === 'match' && e.team === 0) toast('Relance : courte ou longue', 2.4); }
     else if (e.type === 'end') { sound.play('horn'); sound.cheer(1); input.enabled = false; input.reset(); cinema(shots.finale(G, e.winner), finish, finish); }
   }
@@ -230,5 +231,5 @@ function adapt(raw) {
   } else if (++gov.good > 16 && scale < 1) { gov.good = 0; gov.drop = 0; scale = Math.min(1, scale * 1.1); gov.wait = 1; resize(); }
 }
 // accès pour les tests automatiques
-const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, get arena() { return A.index; }, get stats() { return stats; }, G, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; } };
+const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, get arena() { return A.index; }, get stats() { return stats; }, G, get beams() { return stadium.beams; }, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; } };
 boot(+store.get('arena') === 1 ? 1 : 0);

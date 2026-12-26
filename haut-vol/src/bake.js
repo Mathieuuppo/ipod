@@ -23,7 +23,7 @@ export class Occlusion {
       for (let k = 0; k < n; k++) { let u = (0.5 + k * 0.7548777) % 1, v = (0.5 + k * 0.5698403) % 1; if (u + v > 1) { u = 1 - u; v = 1 - v; } const x = Math.floor(ax + bx * u + cx * v + X / 2), y = Math.floor(ay + by * u + cy * v), z = Math.floor(az + bz * u + cz * v + Z / 2); if (x >= 0 && x < X && y >= 0 && y < Y && z >= 0 && z < Z) g[x + y * X + z * XY] += a; }
     }
     for (let i = 0; i < g.length; i++) if (g[i]) g[i] = 1 - Math.exp(-g[i] * 0.55);
-    const sky = new Float32Array(g.length).fill(1); for (let y = Y - 2; y >= 0; y--) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) { const i = x + y * X + z * XY; sky[i] = sky[i + X] * (1 - g[i + X] * 0.8); }
+    this.vox = g; const sky = new Float32Array(g.length).fill(1); for (let y = Y - 2; y >= 0; y--) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) { const i = x + y * X + z * XY; sky[i] = sky[i + X] * (1 - g[i + X] * 0.8); }
     this.near = blur(g, 1); this.wide = blur(g, 3); this.sky = blur(sky, 2);
   }
   read(a, x, y, z) {

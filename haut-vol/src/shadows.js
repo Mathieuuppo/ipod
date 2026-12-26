@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export const SH = { map: { value: null }, mat: { value: new THREE.Matrix4() } };   // cascade large, relue par l'herbe et le public lointain
 
 let ORIG = null;
-export function installShadows(q, sunGLSL, clouds = 0.56) {
+export function installShadows(q, sunGLSL, clouds = 0.56, lamps = null) {
   const C = THREE.ShaderChunk; ORIG ??= { common: C.common, shadowmap_pars_fragment: C.shadowmap_pars_fragment, lights_fragment_begin: C.lights_fragment_begin }; Object.assign(C, ORIG);   // réinstallable à chaque changement de stade
   const taps = [5, 9, 16][q], search = [0, 5, 8][q];
   C.common += `
@@ -51,6 +51,7 @@ float hvShadow(sampler2D m,vec2 size,float bias,float k,vec4 co){
   }
   `;
   C.lights_fragment_begin = C.lights_fragment_begin.slice(0, from) + body + rest.slice(end);
+  if (lamps) { C.common += lamps.LIGHT_GLSL; C.lights_fragment_begin += lamps.LIGHT_FRAG; for (const k of ['physical', 'standard', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, lamps.LV); }
 }
 
 export class Sun {

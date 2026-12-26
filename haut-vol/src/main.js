@@ -16,8 +16,9 @@ import { Post } from './post.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 
+import { menu as buildMenu, career } from './menu.js';
 const $ = (id) => document.getElementById(id), store = { get(k) { try { return localStorage.getItem('hautvol.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('hautvol.' + k, v); } catch { /* stockage indisponible */ } } };
-const stage = $('stage'), phone = matchMedia('(pointer:coarse)').matches, touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1, sound = new Sound();
+const stage = $('stage'), phone = matchMedia('(pointer:coarse)').matches, touch = phone || navigator.maxTouchPoints > 1, sound = new Sound();
 const ICON = { pass: 'M3 17c4-9 9-11 16-10M14 3l6 4-5 5', shoot: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12', change: 'M4 9h13l-4-5M20 15H7l4 5', cut: 'M7 21v-7l-3-4 2-1 3 3V4l2-1 1 7 1-8 2 1v8l2-6 2 1-1 11-3 5', charge: 'M3 12h11M10 6l6 6-6 6M20 4v16', short: 'M4 15c4-5 8-6 12-5M12 6l5 4-5 4', long: 'M2 18C7 5 16 4 21 11M21 4v7h-7' };
 let q = 1, auto = true;              // 0 Bas, 1 Moyen, 2 Élevé ; choisi par mesure tant que le joueur n'impose rien
 
@@ -43,7 +44,7 @@ const rebuild = () => travel(A.index, null, true);   // modèles et textures ref
 async function travel(i, then, force = false) {      // va dans un autre stade, puis enchaîne
   if (mode === 'load') return; if (A.index === i && !force) { then?.(); return; } dir.stop(false); mode = 'load'; for (const id of ['menu', 'end', 'hud']) $(id).hidden = true; $('load').hidden = false; $('load').style.opacity = 1; await boot(i); then?.();
 }
-const places = () => document.querySelectorAll('#places button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.a === A.index)));
+const places = () => document.querySelectorAll('#places button').forEach((b) => { const on = +b.dataset.a === A.index; b.setAttribute('aria-pressed', String(on)); b.querySelector('.vl').textContent = on ? 'Choisi' : 'Voyager'; });
 
 // mesure éclair de la carte graphique : un calcul lourd sur 1 million de pixels, chronométré au premier lancement
 function guess() {
@@ -72,6 +73,7 @@ function resize() { if (!post) return; const k = Math.min(baseDpr, Math.sqrt([1.
   renderer.setPixelRatio(1); renderer.setSize(Math.round(W * k), Math.round(H * k), false); post.resize(Math.round(W * k), Math.round(H * k)); camera.aspect = W / H; camera.updateProjectionMatrix(); }
 
 // ---------- Interface ----------
+const car = career(store); let nav = null;
 function bindUI() {
   input = new Input(stage, { stick: $('stick'), knob: $('knob') }, {
     canAim: () => { const o = sim.ball.owner; return !dir.on && sim.phase === 'play' && sim.me.slot !== KEEPER && (o === sim.me || (!o && sim.ball.pass?.team === 0 && !sim.scoutMode)); },
@@ -80,25 +82,26 @@ function bindUI() {
   });
   const on = (id, f) => $(id).addEventListener('click', () => { sound.unlock(); sound.play('tap'); f(); });
   on('play', () => { full(); store.get('trained') || A.index ? startIntro() : startTraining(); }); on('train', () => { full(); travel(0, startTraining); }); document.querySelectorAll('#places button').forEach((b) => b.addEventListener('click', () => { sound.unlock(); sound.play('tap'); travel(+b.dataset.a); })); on('pause', () => pause('')); on('resume', resume); on('quit', toMenu); on('home', toMenu); on('again', startMatch);
-  on('skip', () => { if (dir.on) dir.skip(); else if (mode === 'train') { store.set('trained', 1); startIntro(); } }); const mute = () => { sound.mute(!sound.muted); for (const i of ['mute', 'mute2']) $(i).textContent = sound.muted ? 'Son coupé' : 'Son activé'; }; on('mute', mute); on('mute2', mute); bindPC();
+  on('skip', () => { if (dir.on) dir.skip(); else if (mode === 'train') { store.set('trained', 1); startIntro(); } }); const mute = () => { sound.mute(!sound.muted); for (const i of ['mute', 'mute2']) $(i).textContent = sound.muted ? 'Son coupé' : 'Son activé'; }; on('mute', mute); on('mute2', mute); nav = buildMenu($, car, () => { sound.unlock(); sound.play('tap'); }); bindPC();
   $('qual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; auto = b.dataset.q === '-1'; const n = auto ? guess() : +b.dataset.q; if (n > built || (built > 2 && n < 3)) { store.set(auto ? 'qg' : 'qm', n); if (auto) store.set('qm', ''); rebuild(); } else setQuality(n); }); $('force').addEventListener('click', () => { forced = true; layout(); });
   let down = false; stage.addEventListener('pointerdown', (e) => { down = dir.on && !paused && dir.age > (mode === 'intro' ? 0.4 : 1) && !e.target.closest('[data-ui]'); }); stage.addEventListener('pointerup', () => { if (down && dir.on && !paused && dir.opt.skip) dir.skip(); down = false; });
   addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250)); visualViewport?.addEventListener('resize', layout); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(''); sound.hush(true); } else if (!paused) sound.hush(false); });
 }
 // ---------- PC : touches affichées, raccourcis, plein écran ----------
-let device = ''; const LET = { up: 'Z', left: 'Q' };
-const HELP = { pc: () => [[`${LET.up} ${LET.left} S D`, 'Voler (ou les flèches)'], ['Clic gauche', 'Tirer : maintiens, vise, relâche. Sans ballon : intercepter'], ['Clic droit', 'Passer. Sans ballon : changer de joueur'], ['Espace', 'Sprint'], ['E', 'Éclaireur'], ['Échap', 'Pause'], ['F', 'Plein écran'], ['J K L', 'Passe, tir, sprint sans souris']], pad: () => [['Stick gauche', 'Voler'], ['X ou RT', 'Tirer : maintiens, vise au stick droit, relâche'], ['A', 'Passer, changer'], ['B ou RB', 'Sprint'], ['Y', 'Éclaireur'], ['Start', 'Pause']] };
+let device = ''; const LET = { up: 'Z', left: 'Q', tab: 'A' };
+const HELP = { touch: () => [['Pouce gauche', 'Voler : glisse où tu veux aller'], ['Tir', 'Maintiens, glisse pour viser, relâche'], ['Passe', 'Vers le partenaire au contour doré'], ['Intercepter', 'Sans ballon, près de l’adversaire'], ['Sprint', 'Accélérer un court instant'], ['Portrait', 'Piloter l’éclaireur pendant la course']], pc: () => [[`${LET.up} ${LET.left} S D`, 'Voler (ou les flèches)'], ['Clic gauche', 'Tirer : maintiens, vise, relâche. Sans ballon : intercepter'], ['Clic droit', 'Passer. Sans ballon : changer de joueur'], ['Espace', 'Sprint'], ['E', 'Éclaireur'], ['Échap', 'Pause'], ['F', 'Plein écran'], ['J K L', 'Passe, tir, sprint sans souris']], pad: () => [['Stick gauche', 'Voler'], ['X ou RT', 'Tirer : maintiens, vise au stick droit, relâche'], ['A', 'Passer, changer'], ['B ou RB', 'Sprint'], ['Y', 'Éclaireur'], ['Start', 'Pause']] };
 const CAPS = { pc: ['Clic droit', 'Clic gauche', 'Espace', 'E'], pad: ['A', 'X', 'B', 'Y'] };
 function setDevice(d) {
   if (d === device) return; device = d; stage.classList.toggle('pc', d !== 'touch'); ['a', 'b', 'c', 'scout'].forEach((id, i) => { $(id).dataset.k = CAPS[d]?.[i] || ''; });
-  document.querySelectorAll('.keys').forEach((k) => { k.innerHTML = d === 'touch' ? '' : HELP[d]().map(([a, b]) => `<div><kbd>${a}</kbd><span>${b}</span></div>`).join(''); }); if (mode === 'train') coach(trainStep);
+  document.querySelectorAll('.keys').forEach((k) => { k.innerHTML = HELP[d]().map(([a, b]) => `<div><kbd>${a}</kbd><span>${b}</span></div>`).join(''); }); const T = { pc: [LET.tab, 'E'], pad: ['LB', 'RB'] }[d] || ['‹', '›']; $('prev').firstElementChild.textContent = T[0]; $('next').firstElementChild.textContent = T[1]; if (mode === 'train') coach(trainStep);
 }
 function command(c) {                // Entrée, Échap, Start… hors du vol
-  if (c === 'pause') { if (paused) resume(); else pause(''); } else if (c === 'ok') { if (paused) resume(); else if (dir.on) { if (dir.opt.skip && dir.age > (mode === 'intro' ? 0.4 : 1)) dir.skip(); } else if (mode === 'menu' && !$('menu').hidden) $('play').click(); else if (mode === 'end') $('again').click(); }
+  if (mode === 'menu' && !$('menu').hidden) { if (c === 'prev' || c === 'next') nav.step(c === 'next' ? 1 : -1); else if (c === 'pause' || c === 'ok') { if (nav.reading) nav.close(); else if (nav.tab !== 'jouer') nav.go('jouer'); else if (c === 'ok') $('play').click(); } return; }
+  if (c === 'pause') { if (paused) resume(); else pause(''); } else if (c === 'ok') { if (paused) resume(); else if (dir.on) { if (dir.opt.skip && dir.age > (mode === 'intro' ? 0.4 : 1)) dir.skip(); } else if (mode === 'end') $('again').click(); }
 }
 function bindPC() {
-  setDevice(matchMedia('(hover:hover) and (pointer:fine)').matches ? 'pc' : 'touch'); navigator.keyboard?.getLayoutMap?.().then((m) => { LET.up = (m.get('KeyW') || 'z').toUpperCase(); LET.left = (m.get('KeyA') || 'q').toUpperCase(); const d = device; device = ''; setDevice(d); }).catch(() => {});
-  addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), b = e.target.closest?.('button'); if (k === 'escape' || k === 'p') command('pause'); else if (k === 'f') wide(); else if (k === 'm') $('mute').click(); else if ((k === 'enter' || k === ' ' && (dir.on || paused)) && !(b && b.offsetParent)) { e.preventDefault(); command('ok'); } });
+  setDevice(matchMedia('(hover:hover) and (pointer:fine)').matches ? 'pc' : 'touch'); navigator.keyboard?.getLayoutMap?.().then((m) => { LET.up = (m.get('KeyW') || 'z').toUpperCase(); LET.left = (m.get('KeyA') || 'q').toUpperCase(); LET.tab = (m.get('KeyQ') || 'a').toUpperCase(); const d = device; device = ''; setDevice(d); }).catch(() => {});
+  addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), b = e.target.closest?.('button'); if (mode === 'menu' && !nav.reading && ['KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight'].includes(e.code)) command(e.code === 'KeyE' || e.code === 'ArrowRight' ? 'next' : 'prev'); else if (k === 'escape' || k === 'p') command('pause'); else if (k === 'f') wide(); else if (k === 'm') $('mute').click(); else if ((k === 'enter' || k === ' ' && (dir.on || paused)) && !(b && b.offsetParent)) { e.preventDefault(); command('ok'); } });
   let was = false; document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; if (was && !on && device !== 'touch') pause(''); was = on; $('wide').textContent = on ? 'Quitter le plein écran' : 'Plein écran'; });
   addEventListener('blur', () => { if (device !== 'touch') pause(''); }); $('wide').hidden = !document.fullscreenEnabled; $('wide').addEventListener('click', wide);
 }
@@ -107,7 +110,7 @@ function full() { if (!touch || device !== 'touch') return; try { const p = docu
 function pause(msg) { if (paused || !['match', 'train', 'intro'].includes(mode) || sim.phase === 'end') return; paused = true; input.reset(); input.enabled = false; $('pauseMsg').textContent = msg; $('pauseMsg').hidden = !msg; $('paused').hidden = false; sound.hush(true); }
 function resume() { document.activeElement?.blur?.(); paused = false; $('paused').hidden = true; input.enabled = mode !== 'intro'; acc = 0; sound.hush(false); }
 function show(m) { document.activeElement?.blur?.(); dir.stop(false); clean(); mode = m; paused = false; for (const id of ['menu', 'paused', 'end']) $(id).hidden = id !== m; $('hud').hidden = !['match', 'train', 'intro'].includes(m); $('controls').hidden = m === 'intro'; $('score').hidden = m !== 'match'; $('coach').hidden = m !== 'train'; $('skip').hidden = !(m === 'train' || m === 'intro'); $('radar').hidden = m !== 'match'; $('skip').textContent = m === 'train' ? 'Passer l’entraînement' : 'Passer'; $('toast').classList.remove('on'); input.reset(); input.enabled = m === 'match' || m === 'train'; acc = 0; for (const i of ['aim', 'arrow', 't0', 't1']) $(i).hidden = true; sound.hush(false); }
-function toMenu() { sim = new Sim({ human: false }); stadium.setScore(0, 0, false); show('menu'); }
+function toMenu() { nav.go('jouer'); sim = new Sim({ human: false }); stadium.setScore(0, 0, false); show('menu'); }
 let trainStep = 0, train = null, toastT = 0;
 function startIntro() { sim = new Sim({}); stadium.setScore(0, 0, false); show('intro'); cinema(shots.opening(G), startMatch, startMatch); }
 function startMatch() { if (!sim.human) sim = new Sim({}); sim.startMatch(); sim.drain(); stadium.setScore(0, 0, false); show('match'); tape.clear(); stats = freshStats(); cam.from(1.7); cinema(shots.countdown(G), kickoff, kickoff, 'soft'); }
@@ -137,7 +140,8 @@ function events(ev) {
     else if (e.type === 'end') { sound.play('horn'); sound.cheer(1); input.enabled = false; input.reset(); cinema(shots.finale(G, e.winner), finish, finish); }
   }
 }
-function finish() { const [a, b] = sim.score; show('end'); $('endT').textContent = a > b ? 'Victoire' : 'Défaite'; $('f0').textContent = a; $('f1').textContent = b; $('endP').textContent = `${A.name}${sim.golden ? ' · but en or' : ''}`; report(); }
+function finish() { const [a, b] = sim.score; show('end'); $('endT').textContent = a > b ? 'Victoire' : 'Défaite'; $('f0').textContent = a; $('f1').textContent = b; $('endP').textContent = `${A.name}${sim.golden ? ' · but en or' : ''}`; report(); tally(a, b); }
+function tally(a, b) { const mine = stats.t[0]; car.add('buts', a); if (a > 2) car.add('triple'); car.add('tirs', mine.shots); car.add('coupes', mine.cuts); car.add('arrets', mine.saves); car.add('couloirs', stats.wind); car.add(A.index ? 'celeste' : 'pre'); if (a > b) { car.add('gagnes'); if (!b) car.add('net'); if (a - b > 2) car.add('large'); if (sim.golden) car.add('or'); } nav.refresh(); }
 
 // ---------- Caméra ----------
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), tmp = V3(), look = V3(), want = V3(), wq = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = V3(0, 1, 0);
@@ -203,21 +207,21 @@ const ui = G.ui = {
 };
 function clean() { ui.title(''); ui.replay(false); ui.lower(null); ui.squad(-1); stage.classList.remove('cine', 'soft'); if (mode === 'match') $('skip').hidden = true; }
 function cinema(list, end, skip, cls = '') { const fin = (f) => () => { clean(); f(); }; stage.classList.remove('soft'); stage.classList.add('cine'); if (cls) stage.classList.add(cls); $('skip').textContent = 'Passer'; $('skip').hidden = cls === 'soft'; toastT = 0; $('toast').classList.remove('on'); dir.play(list, fin(end), { skip: fin(skip) }); }
-const freshStats = () => ({ t: [0, 1].map(() => ({ shots: 0, saves: 0, cuts: 0, hold: 0 })), goals: [], pts: {} }); let stats = freshStats();
+const freshStats = () => ({ t: [0, 1].map(() => ({ shots: 0, saves: 0, cuts: 0, hold: 0 })), goals: [], pts: {}, wind: 0 }); let stats = freshStats();
 const minute = () => { const c = Math.round(sim.golden ? sim.elapsed : F.MATCH - sim.clock); return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; }, point = (p, n) => { stats.pts[p.id] = (stats.pts[p.id] || 0) + n; };
 function scored(e) {
   const own = e.by.team !== e.team, w = shots.who(e.by), at = minute(); stats.goals.push({ team: e.team, name: w.name + (own ? ' (csc)' : ''), at }); if (!own) point(e.by, 3);
   const n = stats.goals.filter((g) => g.name === w.name && !own).length, sub = n === 3 ? 'Coup du chapeau !' : n > 1 ? `${n}e but du match · ${at}` : `But à ${at}`;
   const end = () => { sim.phaseT = Math.min(sim.phaseT, 0.01); }; cinema(shots.goal(G, { ...e, at: goalAt }, { n: stats.goals.length, sub, last: sim.golden }), end, end);
 }
-function count(ev) { for (const e of ev) { const t = e.player && stats.t[e.player.team]; if (e.type === 'shot') t.shots++; else if (e.type === 'save' && e.keeper) { t.saves++; point(e.player, 1); } else if (e.type === 'catch' && e.intercepted) { t.cuts++; point(e.player, 0.6); } } }
+function count(ev) { for (const e of ev) { if (e.type === 'corridor' && e.team === 0) stats.wind++; const t = e.player && stats.t[e.player.team]; if (e.type === 'shot') t.shots++; else if (e.type === 'save' && e.keeper) { t.saves++; point(e.player, 1); } else if (e.type === 'catch' && e.intercepted) { t.cuts++; point(e.player, 0.6); } } }
 function report() {
   const [a, b] = stats.t, h = a.hold + b.hold || 1, p = Math.round(100 * a.hold / h), row = (n, x, y, s = '') => `<div><b>${x}${s}</b><i style="--k:${x + y ? x / (x + y) : 0.5}">${n}</i><b>${y}${s}</b></div>`; $('stats').innerHTML = row('Possession', p, 100 - p, ' %') + row('Tirs', a.shots, b.shots) + row('Arrêts', a.saves, b.saves) + row('Interceptions', a.cuts, b.cuts);
   const best = Object.entries(stats.pts).sort((x, y) => y[1] - x[1])[0]; $('mvp').hidden = !best; if (best) { const w = shots.who(sim.players[best[0]]); $('mvp').className = 't' + w.team; $('mvp').innerHTML = `<u>${w.no}</u><span><small>Joueur du match</small>${w.name}</span>`; }
   $('buts').textContent = stats.goals.map((g) => `${g.name} ${g.at}`).slice(-6).join('  ·  ');
 }
 let radarN = 0; function radar() {     // terrain vu de dessus, but adverse à droite
-  if (radarN++ % 3 || mode !== 'match') return; const c = $('radar'), x = c.getContext('2d'), w = c.width, h = c.height, X = (p) => w / 2 - p.z / F.B * w * 0.47, Y = (p) => h / 2 - p.x / F.A * h * 0.45; x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(10,18,32,.55)'; x.strokeStyle = 'rgba(248,241,222,.5)'; x.lineWidth = 2; x.beginPath(); x.ellipse(w / 2, h / 2, w * 0.49, h * 0.48, 0, 0, 7); x.fill(); x.stroke(); x.beginPath(); x.moveTo(w / 2, 3); x.lineTo(w / 2, h - 3); x.stroke();
+  if (radarN++ % 3 || mode !== 'match') return; const c = $('radar'), x = c.getContext('2d'), w = c.width, h = c.height, X = (p) => w / 2 - p.z / F.B * w * 0.47, Y = (p) => h / 2 - p.x / F.A * h * 0.45; x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(17,12,12,.68)'; x.strokeStyle = 'rgba(217,178,95,.85)'; x.lineWidth = 2; x.beginPath(); x.ellipse(w / 2, h / 2, w * 0.49, h * 0.48, 0, 0, 7); x.fill(); x.stroke(); x.beginPath(); x.moveTo(w / 2, 3); x.lineTo(w / 2, h - 3); x.stroke();
   for (const [s, k] of [[-1, '#ffa14a'], [1, '#7fa6ff']]) { x.fillStyle = k; x.fillRect(X({ z: s * F.GOAL_Z }) - 2, h / 2 - 10, 4, 20); }
   for (const p of sim.players) { x.fillStyle = p.team ? '#ff9a3c' : '#5d8dff'; x.beginPath(); x.arc(X(p.pos), Y(p.pos), p === sim.me ? 6.5 : 4.5, 0, 7); x.fill(); if (p === sim.me) { x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.stroke(); } } x.fillStyle = '#fff3b0'; x.beginPath(); x.arc(X(ball.mesh.position), Y(ball.mesh.position), 4, 0, 7); x.fill();
 }
@@ -253,5 +257,5 @@ function adapt(raw) {
   } else if (++gov.good > 16 && scale < 1) { gov.good = 0; gov.drop = 0; scale = Math.min(1, scale * 1.1); gov.wait = 1; resize(); }
 }
 // accès pour les tests automatiques
-const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get device() { return device; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, get arena() { return A.index; }, get stats() { return stats; }, G, get beams() { return stadium.beams; }, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; }, get built() { return built; } };
+const HV = window.HV = { get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get input() { return input; }, get device() { return device; }, get aim() { return aimPoint; }, get renderer() { return renderer; }, get camera() { return camera; }, get world() { return world; }, get stadium() { return stadium; }, get scale() { return scale; }, get post() { return post; }, get sun() { return sun; }, tick, startMatch, startIntro, startTraining, fixed: false, dir, tape, travel, cut() { while (dir.on) dir.skip(); }, car, get nav() { return nav; }, get arena() { return A.index; }, get stats() { return stats; }, G, get beams() { return stadium.beams; }, get fx() { return fx; }, cam, scene: () => scene, adapt, gov, setQuality, get level() { return q; }, get auto() { return auto; }, get built() { return built; } };
 boot(+store.get('arena') === 1 ? 1 : 0);

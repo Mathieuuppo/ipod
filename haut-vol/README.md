@@ -43,6 +43,10 @@ npm test                          # règles, passes, buts, courses, revanche (No
 node tests/tactile.cjs            # vrais gestes à plusieurs doigts (demande Playwright)
 ```
 
+## Menus
+
+Fond sombre, filets dorés, petites capitales Cinzel, cartes ornées et parchemin. Quatre onglets : Jouer (choix du stade compris), Défis, Commandes, Réglages. On change d'onglet au doigt, avec A et E (Q et E en QWERTY), les flèches, ou LB et RB à la manette. Les défis se remplissent avec les matchs terminés et restent sur l'appareil. Tous les dessins sont du SVG écrit dans `src/menu.js`.
+
 ## Voltigeurs et engins
 
 Tout est sculpté par le code, sans fichier 3D. Les corps, visages, gants, bottes et casques sont décrits en volume (distances signées) puis maillés (`src/sdf.js`, `src/craft.js`). Dix matières fines (cuir, toile, peau, métal, laque…) et les livrées sont peintes au chargement (`src/livery.js`). Capes et écharpes sont un vrai tissu simulé : l'air relatif, les virages, la pesanteur et le corps agissent sur chaque point (`src/cloth.js`). Au vent, les joues tremblent, les cheveux flottent, les yeux clignent et se plissent. Un modèle allégé remplace automatiquement les voltigeurs éloignés.

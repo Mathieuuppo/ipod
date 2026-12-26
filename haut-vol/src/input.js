@@ -53,9 +53,9 @@ export class Input {
   // Manette de jeu : stick gauche pour voler, stick droit pour viser
   pad(dt) {
     let g = null; try { g = [...(navigator.getGamepads?.() || [])].find((p) => p?.connected && p.mapping === 'standard'); } catch { return; } if (!g) { this.padX = this.padY = 0; return; }
-    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.16) / 0.84) ** 1.3), B = (...n) => n.some((i) => g.buttons[i]?.pressed), now = { a: B(0), b: B(2, 7), c: B(1, 5, 6), scout: B(3), pause: B(9) }, was = this.padWas || {}; this.padWas = now;
+    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.16) / 0.84) ** 1.3), B = (...n) => n.some((i) => g.buttons[i]?.pressed), now = { a: B(0), b: B(2, 7), c: B(1, 5, 6), scout: B(3), pause: B(9), prev: B(4), next: B(5) }, was = this.padWas || {}; this.padWas = now;
     if (Object.values(now).some(Boolean) || g.axes.some((v) => Math.abs(v) > 0.4)) this.cb.device?.('pad'); this.padX = dz(g.axes[0]) + (B(15) - B(14)); this.padY = -dz(g.axes[1]) + (B(12) - B(13));
-    for (const k in now) if (now[k] && !was[k]) { if (k === 'pause' || !this.enabled || this.cb.busy?.()) this.cb.ui?.(k === 'pause' ? 'pause' : k === 'a' ? 'ok' : ''); else { this.press(k); if (k === 'b') this.padAim = !!this.aim; } }
+    for (const k in now) if (now[k] && !was[k]) { if (k === 'prev' || k === 'next') { if (!this.enabled) this.cb.ui?.(k); } else if (k === 'pause' || !this.enabled || this.cb.busy?.()) this.cb.ui?.(k === 'pause' ? 'pause' : k === 'a' ? 'ok' : ''); else { this.press(k); if (k === 'b') this.padAim = !!this.aim; } }
     if (was.b && !now.b && this.padAim) { this.padAim = false; this.fire(false); } if (this.padAim && this.aim) { this.aim.x += dz(g.axes[2]) * 120 * dt; this.aim.y += dz(g.axes[3]) * 120 * dt; this.hold(); }
   }
   hold() { this.aim.x = Math.max(-160, Math.min(160, this.aim.x)); this.aim.y = Math.max(-170, Math.min(170, this.aim.y)); }

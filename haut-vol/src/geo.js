@@ -14,12 +14,12 @@ export class Geo {
     this.p.push(_v.x, _v.y, _v.z); this.n.push(_n.x, _n.y, _n.z); this.u.push(u, v); this.c.push(c[0] * k, c[1] * k, c[2] * k); this.m.push(this.rm[0], this.rm[1]);
   }
   // quadrilatère a,b,c,d (sens direct), uv en mètres ; k = assombrissement par sommet
-  quad(a, b, c, d, { col = this.color, k = [1, 1, 1, 1], u0 = 0, v0 = 0, swap = false, w = null } = {}) {
+  quad(a, b, c, d, { col = this.color, k = [1, 1, 1, 1], u0 = 0, v0 = 0, swap = false, w = null, ns = null } = {}) {
     const r1 = this.rm[1];
     const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     let nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0]; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const U = Math.hypot(...e), W = Math.hypot(...f), t = [[0, 0], [U, 0], [U, W], [0, W]], q = [a, b, c, d];
-    for (const i of this.M.determinant() < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { if (w) this.rm[1] = w[i]; this.vert(...q[i], nx, ny, nz, u0 + t[i][swap ? 1 : 0], v0 + t[i][swap ? 0 : 1], col, k[i]); } this.rm[1] = r1;
+    for (const i of this.M.determinant() < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { if (w) this.rm[1] = w[i]; this.vert(...q[i], ...(ns ? ns[i] : [nx, ny, nz]), u0 + t[i][swap ? 1 : 0], v0 + t[i][swap ? 0 : 1], col, k[i]); } this.rm[1] = r1;
   }
   box(x, y, z, w, h, d, { c = this.color, skip = '', shade = 1, u = null, v = 0 } = {}) {
     if (this.bevel && !skip && Math.min(w, h, d) >= 0.2) return this.prism(x, y, z, w, h, d, c, u ?? (x * 7.13 + y * 3.7 + z * 5.31) % 7, v);

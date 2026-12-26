@@ -23,8 +23,8 @@ async function boot() {
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); pause('Le téléphone a libéré la mémoire graphique. Recharge la page pour relancer le jeu.'); }); renderer.info.autoReset = false;
   { const m = store.get('qm'); auto = !(m >= 0 && m <= 2 && m !== null && m !== ''); q = auto ? guess() : +m; } installShadows(q, sunGLSL); noiseTexture();
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 2, 0.4, 2600); await step(24, 'Taille du bois et de la pierre'); const tex = bakeMaterials(renderer, q ? 1 : 0.5);
-  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 0.92;
-  sun = new Sun(scene, SUN, SUN_COLOR, 5.2, q); scene.add(new THREE.HemisphereLight(0x8fb4e0, 0x7a7a4a, 0.85));
+  await step(38, 'Lever des nuages'); buildSky(renderer, scene, q); scene.environmentIntensity = 1.15;
+  sun = new Sun(scene, SUN, SUN_COLOR, 5.8, q); scene.add(new THREE.HemisphereLight(0xb8a0b4, 0x6e5a3a, 0.85));
   await step(52, 'La forêt pousse'); world = buildWorld(renderer, scene, tex, q); await step(70, 'Montage des tribunes'); try { await Promise.race([Promise.all([document.fonts.load('800 40px "Barlow Condensed"', '0123456789'), document.fonts.load('600 20px "Barlow Condensed"')]), new Promise((r) => setTimeout(r, 1500))]); } catch { /* police de secours */ }
   stadium = buildStadium(renderer, scene, tex, q); await step(84, 'Les voltigeurs s’échauffent'); pilots = buildPilots(scene, tex); ball = buildBall(scene); wind = buildWind(scene); post = new Post(renderer, q ? 4 : 2);
   sim = new Sim({ human: false }); setQuality(q); bindUI(); layout(); reflections(); await step(94, 'Derniers réglages'); renderer.compile(scene, camera); mode = 'menu'; frame(performance.now()); await step(100, ''); window.HV_READY = true; $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 750); $('menu').hidden = false;

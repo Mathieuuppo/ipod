@@ -51,17 +51,17 @@ export function buildCrowd(renderer, scene, seats, fans, q, TEAM, occ) {
   list.forEach((f, i) => {
     const fan = i < fans.length, child = !fan && R() < 0.1, h = (child ? 0.74 : 0.92 + R() * 0.17), w = h * (0.9 + R() * 0.24), yaw = f[3] + (R() - 0.5) * 0.5, v = Math.floor(R() * 4), stand = fan || R() < 0.14 ? 1 : 0;
     m4.compose(at.set(f[0], f[1], f[2]), qn.setFromAxisAngle(up, yaw), sc.set(w, h, w)); m4.toArray(B.m, i * 16); B.v[i] = v; B.ip.set([f[0], f[1], f[2], yaw], i * 4); B.iv.set([v, w, h], i * 3); B.ia.set([R(), f[4], stand, R()], i * 4);
-    const team = f[4] < 2 && R() < 0.36; if (team) c.set(TEAM[f[4]].hex).lerp(new THREE.Color('#8a7a66'), 0.18 + R() * 0.34).multiplyScalar(0.6 + R() * 0.55); else c.set(pal[Math.floor(R() * pal.length)]).multiplyScalar(0.75 + R() * 0.4); B.ic.set([c.r, c.g, c.b], i * 3);
+    const team = f[4] < 2 && R() < 0.36; if (team) c.set(f[4] ? '#c2611a' : '#23428f').lerp(new THREE.Color('#8a7a66'), 0.18 + R() * 0.34).multiplyScalar(0.6 + R() * 0.55); else c.set(pal[Math.floor(R() * pal.length)]).multiplyScalar(0.75 + R() * 0.4); B.ic.set([c.r, c.g, c.b], i * 3);
     c.set(skin[Math.floor(R() * skin.length)]); B.is.set([c.r, c.g, c.b, occ ? occ.at(f[0], f[1] + 0.9, f[2]) : 1], i * 4); c.set(hair[Math.floor(R() * hair.length)]); B.ih.set([c.r, c.g, c.b, f[4] < 2 && R() < 0.7 ? f[4] : 2], i * 4);
   });
 
   // ----- modèles proches -----
   const cap = [70, 220, 420][q], reach = [15, 24, 36][q], geos = [0, 1, 2, 3].map(person), U = { uT: T, ex, uR: { value: reach }, uCam: { value: new THREE.Vector3() } };
-  const cols = `vec3 part(float pt){ if(pt<.5) return ic; if(pt<1.5) return is.rgb; if(pt<2.5) return ih.rgb; if(pt<3.5) return mix(vec3(.035,.04,.06),vec3(.2,.13,.08),ia.w); return ih.a<.5?vec3(.03,.1,.6):ih.a<1.5?vec3(.78,.24,.02):ic.bgr*.8+.05; }`;
+  const cols = `vec3 part(float pt){ if(pt<.5) return ic; if(pt<1.5) return is.rgb; if(pt<2.5) return ih.rgb; if(pt<3.5) return mix(vec3(.035,.04,.06),vec3(.2,.13,.08),ia.w); return ih.a<.5?vec3(.03,.075,.32):ih.a<1.5?vec3(.52,.15,.025):ic.bgr*.8+.05; }`;
   const mat = new THREE.MeshLambertMaterial(); mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = `attribute vec4 ia,is,ih; attribute vec3 ic; attribute vec2 rm; varying vec3 vP; varying float vA; uniform float uR; uniform vec3 uCam;\n${POSE}\n${cols}\n` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 hp=position; { float w=joy(ia); pose(hp,objectNormal,rm.x,rm.y,ia,w,sad(ia),uT); } vP=part(rm.x); vA=is.a*(.6+.4*smoothstep(.1,.9,position.y));').replace('#include <begin_vertex>', 'vec3 transformed=hp; { vec3 o=instanceMatrix[3].xyz-uCam; if(dot(o,o)>uR*uR) transformed=vec3(0.); }');
-    sh.fragmentShader = 'varying vec3 vP; varying float vA;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=vP;').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(.20,.25,.33)*vA;\n#include <opaque_fragment>');
+    sh.fragmentShader = 'varying vec3 vP; varying float vA;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=vP;').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(.24,.21,.26)*vA;\n#include <opaque_fragment>');
   };
   const near = geos.map((g) => { const M = new THREE.InstancedMesh(g, mat, cap); for (const [k, z] of [['ia', 4], ['ic', 3], ['is', 4], ['ih', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * z), z); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.count = 0; M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M; });
 
@@ -84,7 +84,7 @@ void main(){ vec3 o=cameraPosition-ip.xyz; vec3 e=ip.xyz-uCam; vec3 t=normalize(
  vU=vec2((k+position.x*.48+.5)/8.,(iv.x*2.+ps+.01+position.y*.98)/8.); float b=abs(sin(uT*(5.+ia.x*3.)+ia.x*30.))*smoothstep(.4,.9,w)*.24+.05*sin(uT*(6.+ia.x*3.)+ia.w*40.)*smoothstep(.08,.3,w)-.12*d; float sw=sin(uT*(.8+ia.w)+ia.x*40.)*.05*position.y;
  vec3 p=ip.xyz+vec3(t.z,0.,-t.x)*(position.x*.75*iv.y+sw)+vec3(0.,(position.y*2.62+b)*iv.z,0.); if(dot(e,e)<=uR*uR) p=ip.xyz;
  vec4 sc=sM*vec4(ip.xyz+vec3(0.,1.1,0.),1.); float s=step(sc.z-.001,unpackRGBAToDepth(texture2D(sm,sc.xy)))*cloudShade(ip.xyz,uT); vec3 S=HV_SUN; float l=clamp(dot(normalize(t+vec3(0.,.55,0.)),S)*.75+.12,0.,1.);
- vL=vec3(1.,.80,.55)*1.65*l*s+vec3(.34,.42,.52)*is.a; vA=ic; vB=is.rgb; vC=mix(ih.rgb,mix(vec3(.035,.04,.06),vec3(.2,.13,.08),ia.w),smoothstep(.62,.3,position.y)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ vL=vec3(1.,.68,.40)*1.8*l*s+vec3(.36,.33,.40)*is.a; vA=ic; vB=is.rgb; vC=mix(ih.rgb,mix(vec3(.035,.04,.06),vec3(.2,.13,.08),ia.w),smoothstep(.62,.3,position.y)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `uniform sampler2D map; varying vec2 vU; varying vec3 vA,vB,vC,vL; void main(){ vec4 t=texture2D(map,vU); float a=(t.a-.4)/max(fwidth(t.a),1e-3)+.5; if(a<=0.02) discard; t.rgb*=1.15; gl_FragColor=vec4((vA*t.r+vB*t.g+vC*t.b)*vL,clamp(a,0.,1.)); }` }));
   far.frustumCulled = false; scene.add(far);
 

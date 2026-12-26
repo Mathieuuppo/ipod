@@ -17,20 +17,20 @@ const RECIPES = {
     float ring=sin((uv.y*n*9.+w*9.+r*40.)*2.)*.5+.5; float fine=fb(g,vec2(10,220),3);
     vec3 k=vor(vec2(uv.x*3.,uv.y*n)+vec2(r*3.,0.)*0.,vec2(3,n)); float knot=smoothstep(.2,.02,k.x)*step(.62,k.z);
     float gap=smoothstep(.0,.05,v)*smoothstep(1.,.95,v); float jx=fract(uv.x+r); gap*=smoothstep(0.,.004,jx)*smoothstep(1.,.996,jx);
-    A=mix(vec3(.15,.082,.044),vec3(.36,.215,.12),fine*.6+ring*.22+r*.25); A=mix(A,vec3(.3,.26,.21),smoothstep(.45,.8,fb(uv,vec2(5,9),4))*.55);
-    A*=mix(1.,.35,knot)*(.35+.65*gap); float moss=smoothstep(.56,.74,fb(uv+.3,vec2(6,6),5)); A=mix(A,vec3(.10,.15,.035)*(.6+fine),moss*.6);
-    R=.62+.3*fine; H=gap*.012+fine*.004+ring*.0015-knot*.003+moss*.003;`],
+    A=mix(vec3(.105,.066,.042),vec3(.37,.255,.165),fine*.62+ring*.18+r*.32); A=mix(A,vec3(.33,.285,.235)*(.6+fine*.7),smoothstep(.36,.74,fb(uv,vec2(4,10),4))*.72); float ck=smoothstep(.66,.74,fb(vec2(uv.x+r,uv.y),vec2(3,90),3)); A*=1.-ck*.62;
+    A*=mix(1.,.35,knot)*(.35+.65*gap); float moss=smoothstep(.56,.74,fb(uv+.3,vec2(6,6),5)); A=mix(A,vec3(.10,.15,.035)*(.6+fine),moss*.28);
+    R=.7+.25*fine; H=gap*.016+fine*.005+ring*.002-knot*.003-ck*.006+moss*.002;`],
   oak: [2, 512, 1.0, `
     float w=fb(uv,vec2(2,8),4); float ring=sin((uv.y*34.+w*10.)*2.)*.5+.5, fine=fb(uv,vec2(6,160),3); float crack=smoothstep(.72,.8,fb(uv+.4,vec2(3,60),2));
-    A=mix(vec3(.2,.115,.06),vec3(.47,.29,.16),fine*.65+ring*.25); A*=1.-crack*.6; R=.68+.2*fine; H=fine*.004+ring*.002-crack*.006;`],
+    A=mix(vec3(.13,.082,.05),vec3(.43,.30,.195),fine*.7+ring*.22); A=mix(A,vec3(.36,.31,.255)*(.55+fine*.8),smoothstep(.38,.72,fb(uv+.6,vec2(2,7),4))*.65); A*=1.-crack*.72; R=.68+.2*fine; H=fine*.006+ring*.002-crack*.012;`],
   stone: [3, 1024, 1.0, `
     float rows=6.; float y=uv.y*rows, ro=floor(y); float cn=4.; float x=uv.x*cn+h1(vec2(ro,1.))+.12*sin(ro*4.); float ci=mod(floor(x),cn); vec2 f=vec2(fract(x),fract(y));
     float id=h1(vec2(ci,ro)*1.7+2.); vec2 e=min(f,1.-f)/vec2(cn,rows)*3.; float wob=fb(uv,vec2(24,24),3)*.03; float edge=smoothstep(.015,.055,min(e.x,e.y)-wob+.012);
     float n=fb(uv,vec2(14,14),5), sp=fb(uv+.5,vec2(90,90),2); A=mix(vec3(.25,.245,.235),vec3(.47,.45,.41),n*.7+id*.35); A*=.82+.36*sp; A=mix(vec3(.2,.185,.16),A,edge);
     float moss=smoothstep(.5,.72,fb(uv+.2,vec2(5,5),5)+(1.-edge)*.12); A=mix(A,mix(vec3(.09,.13,.03),vec3(.21,.26,.07),sp),moss*.72); R=.8+.15*n; H=edge*(.03+id*.012)+n*.018+sp*.004+moss*.008;`],
-  copper: [3, 512, 1.0, `
-    float s=abs(fract(uv.x*6.)-.5)*2.; float seam=smoothstep(.9,.98,s); float st=fb(uv,vec2(40,3),4), bl=fb(uv+.1,vec2(5,5),5); float pat=smoothstep(.32,.62,st*.45+bl*.62);
-    A=mix(vec3(.38,.17,.08),mix(vec3(.12,.34,.28),vec3(.33,.62,.52),st),pat); A*=.8+.35*bl; A=mix(A,A*.55,smoothstep(.75,.88,s)*(1.-seam)); R=mix(.42,.74,pat); H=seam*.035+bl*.006;`],
+  copper: [3, 1024, 1.0, `                                   // bardeaux de cèdre
+    float n=9.; float ro=floor(uv.y*n); float cn=12.; float x=uv.x*cn+h1(vec2(ro,4.))*.9; float ci=mod(floor(x),cn), fx=fract(x), fy=fract(uv.y*n); float id=h1(vec2(ci,ro)+3.); float lip=smoothstep(.0,.10,fy-id*.10); float gap=smoothstep(0.,.05,fx)*smoothstep(1.,.95,fx);
+    float fine=fb(uv+id,vec2(150,8),3), bl=fb(uv,vec2(5,5),4); A=mix(vec3(.085,.06,.046),vec3(.30,.225,.17),fine*.55+id*.5); A=mix(A,vec3(.30,.27,.235)*(.6+fine*.6),smoothstep(.4,.75,bl)*.6); A*=(.3+.7*gap)*(.35+.65*lip); A=mix(A,vec3(.12,.13,.04),smoothstep(.62,.8,bl+(1.-lip)*.15)*.5); R=.85; H=gap*.012+(1.-fy)*.034*lip+fine*.004;`],
   cloth: [2.4, 1024, 1.0, `
     vec2 q=uv*200.; float a=sin(q.x*6.2832)*.5+.5,b=sin(q.y*6.2832)*.5+.5; float ch=mod(floor(q.x)+floor(q.y),2.); float w=mix(a,b,ch); float n=fb(uv,vec2(5,5),4); float g=uv.x+(fb(uv,vec2(2,2),3)-.5)*.16; float fo=pow(sin(g*6.2832*3.)*.5+.5,2.)*.6+pow(sin(g*6.2832*7.+n*5.)*.5+.5,3.)*.28; fo*=.55+.45*sin(uv.y*6.2832+g*9.); A=vec3(.70+.16*w+.2*(n-.5)+.12*fo); R=.85; H=w*.0006+n*.005+fo*.032;`],
   grass: [6, 1024, 1.0, `
@@ -95,7 +95,7 @@ const WEATHER = {
   stone: `diffuseColor.rgb*=mix(vec3(.70,.74,.82),vec3(1.24,1.12,.94),z1.g)*(.86+.28*z1.b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.47,.42),streak*.75); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.06,.038),foot*.62);
     float mo=smoothstep(.62,.86,z1.b*.6+foot*.42+max(wn.y,0.)*.3+orm.b*.25); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.045,.075,.014),vec3(.15,.2,.04),z2.a),mo*.8);`,
   wood: `diffuseColor.rgb*=mix(vec3(.72,.70,.70),vec3(1.22,1.1,.98),z1.g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33)))*vec3(1.22,1.18,1.1),smoothstep(.45,.85,z1.b)*(.25+.45*max(wn.y,0.))); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.40,.38),streak*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.05,.028),foot*.6);`,
-  roof: `diffuseColor.rgb*=mix(vec3(.72,.80,.84),vec3(1.2,1.08,.98),z1.g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.10,.055),smoothstep(.6,.85,z2.b)*.55); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45,smoothstep(.55,.8,z1.b)*.4);`,
+  roof: `diffuseColor.rgb*=mix(vec3(.72,.80,.84),vec3(1.2,1.08,.98),z1.g); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.5,.46),streak*.6); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45,smoothstep(.55,.8,z1.b)*.4);`,
 };
 
 // matériau standard : albédo, relief, et une texture unique occlusion + rugosité. baked = occlusion du stade dans l'alpha des sommets
@@ -125,7 +125,7 @@ export function foliageTexture(kind, res = 512) {
     g.strokeStyle = '#4a3a20'; for (let i = 0; i < 16; i++) { const a = R(0, 6.28); g.lineWidth = 0.006; g.beginPath(); g.moveTo(0.5, 0.5); g.quadraticCurveTo(0.5 + Math.cos(a) * 0.2, 0.5 + Math.sin(a) * 0.2, 0.5 + Math.cos(a + 0.3) * 0.38, 0.5 + Math.sin(a + 0.3) * 0.38); g.stroke(); }
     for (let i = 0; i < 420; i++) {
       const a = R(0, 6.28), r = Math.sqrt(Math.random()) * 0.42, L = R(0.03, 0.055), t = i / 420; g.save(); g.translate(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r); g.rotate(a + R(-1.1, 1.1));
-      g.fillStyle = `hsl(${R(70, 96)},${R(34, 50)}%,${20 + t * 24 + R(-5, 5)}%)`; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-L * 0.1, -L * 0.62, L, 0); g.quadraticCurveTo(-L * 0.1, L * 0.62, -L, 0); g.fill();
+      g.fillStyle = `hsl(${R(34, 58)},${R(10, 34)}%,${40 + t * 34 + R(-9, 9)}%)`; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-L * 0.1, -L * 0.62, L, 0); g.quadraticCurveTo(-L * 0.1, L * 0.62, -L, 0); g.fill();
       g.strokeStyle = 'rgba(235,240,170,.25)'; g.lineWidth = 0.0016; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L * 0.9, 0); g.stroke(); g.restore();
     }
   } else {

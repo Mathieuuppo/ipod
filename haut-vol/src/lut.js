@@ -14,9 +14,9 @@ export function agx(c, exposure) {
   return mul(FROM2020, mul(OUTSET, v).map((x) => Math.max(0, x) ** 2.2)).map(cl);
 }
 export function grade(c) {
-  let l = L(c); c = c.map((x) => Math.max(0, l + (x - l) * 1.2));                       // AgX désature : on rend la couleur
+  let l = L(c); c = c.map((x) => Math.max(0, l + (x - l) * 1.27));                       // AgX désature : on rend la couleur
   c = c.map((x) => Math.max(0, 1.2 * x ** 1.36 - 0.003)); l = L(c);                    // contraste, et pied de courbe posé sur le vrai noir
-  const w = S(0.03, 0.5, l), lo = [0.90, 0.99, 1.12], hi = [1.055, 1.0, 0.915]; c = c.map((x, i) => x * (lo[i] + (hi[i] - lo[i]) * w));   // ombres froides, lumières chaudes
+  const w = S(0.03, 0.5, l), lo = [0.97, 0.97, 1.06], hi = [1.06, 0.995, 0.92]; c = c.map((x, i) => x * (lo[i] + (hi[i] - lo[i]) * w));   // ombres froides, lumières chaudes
   return c.map((x) => (x > 0.8 ? 0.8 + 0.2 * (1 - Math.exp(-(x - 0.8) / 0.2)) : x));    // épaule douce
 }
 export const LUT_GLSL = 'vec3 lut3(vec3 c){ vec3 u=clamp((log2(max(c,vec3(1e-5)))+11.)/16.,0.,1.); return texture(lut,u*(32./33.)+.5/33.).rgb; }';

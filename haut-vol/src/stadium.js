@@ -8,7 +8,7 @@ import { buildCrowd } from './crowd.js';
 import { F } from './sim.js';
 
 export const TEAM = [{ name: 'Cobalt', hex: '#1f55d6', deep: '#12327f' }, { name: 'Safran', hex: '#f08a16', deep: '#9c4a08' }];
-const COB = col('#1c4fd0'), SAF = col('#ef8412'), CREAM = col('#efe4cb');
+const COB = col('#233c80'), SAF = col('#c2611a'), CREAM = col('#d9c8a0'), GOLD = col('#c99a3a');
 
 // ---------- Contour de l'ovale, paramétré par longueur d'arc ----------
 const PTS = []; let PER = 0;
@@ -35,7 +35,10 @@ export function buildStadium(renderer, scene, tex, q) {
     const s0 = i * len, s1 = s0 + len, sm = s0 + len / 2, on = kind(sm), n = rows(sm), prev = kind(sm - len), next = kind(sm + len);
     const beam = (g, a, b, w, h, o) => g.beam(a, b, w, h, o), z = rim(sm, D0)[1];
     // muret de pierre autour de l'aire, plus bas dans les ouvertures
-    const wallH = on ? BASE : 0.9; { const a = P(s0, D0, wallH / 2), b = P(s1, D0, wallH / 2); beam(stone, a, b, 0.7, wallH); beam(stone, [a[0], wallH + 0.08, a[2]], [b[0], wallH + 0.08, b[2]], 0.95, 0.2, { c: [1.12, 1.1, 1.05] }); }
+    const wallH = on ? BASE : 0.9; { const a = P(s0, D0, wallH / 2), b = P(s1, D0, wallH / 2); beam(stone, a, b, 0.5, wallH); beam(oak, [a[0], wallH + 0.08, a[2]], [b[0], wallH + 0.08, b[2]], 0.95, 0.2);
+      // palissade : planches brutes, deux lisses, poteaux débordants
+      const N = 11, f = D0 - 0.36; for (let k = 0; k < N; k++) { const u = s0 + k * len / N + 0.02, w = u + len / N - 0.04, t = Math.sin(i * 7.1 + k * 3.7), v = 0.92 + 0.16 * Math.abs(Math.sin(i * 2.3 + k * 5.9)); const p = P(u, f + t * 0.02, 0.02), r = P(w, f + t * 0.02, 0.02), y = wallH - 0.05 + t * 0.03; wood.quad(p, r, [r[0], y, r[2]], [p[0], y, p[2]], { col: [v, v * 0.97, v * 0.94], swap: true, u0: (i * 1.37 + k * 0.61) % 5, v0: k * 0.25 }); }
+      for (const y of wallH > 1 ? [0.5, wallH - 0.5] : [0.55]) beam(oak, P(s0, D0 - 0.42, y), P(s1, D0 - 0.42, y), 0.12, 0.22); beam(oak, P(s0, D0 - 0.46, 0), P(s0, D0 - 0.46, wallH + 0.55), 0.3, 0.3); }
     if (!on) continue;
     const top = BASE + n * RISE, back = D0 + 0.6 + n * DEPTH, team = z > 0 ? 0 : 1;
     // plinthe arrière en pierre et poteaux
@@ -56,8 +59,8 @@ export function buildStadium(renderer, scene, tex, q) {
     }
     // rambarde avant et bandes de tissu
     const ry = BASE + 1.0; beam(oak, P(s0, D0 - 0.15, ry), P(s1, D0 - 0.15, ry), 0.16, 0.14); for (let k = 0; k < 3; k++) { const u = s0 + k * len / 3; beam(oak, P(u, D0 - 0.15, BASE), P(u, D0 - 0.15, ry), 0.12); }
-    for (let k = 0; k < 2; k++) { const a = s0 + (k + 0.1) * len / 2, b = s0 + (k + 0.9) * len / 2, c = (i * 2 + k) % 2 ? SAF : COB, seg = 5; const at = (u, y, o) => P(u, D0 - 0.5 - o, y);
-      for (let j = 0; j < seg; j++) { const u0 = a + (b - a) * j / seg, u1 = a + (b - a) * (j + 1) / seg, o0 = 0, o1 = 0, dr = 2.35; const R4 = 3; for (let v = 0; v < R4; v++) { const a0 = v / R4, a1 = (v + 1) / R4, y0 = ry + 0.06 - (dr + 0.06) * (1 - a0), y1 = ry + 0.06 - (dr + 0.06) * (1 - a1), m0 = -0.5 * (1 - a0), m1 = -0.5 * (1 - a1); cloth.quad(at(u1, y0, o1 * (1 - a0) + 0.05), at(u0, y0, o0 * (1 - a0) + 0.05), at(u0, y1, o0 * (1 - a1) + 0.05), at(u1, y1, o1 * (1 - a1) + 0.05), { col: c, w: [m0, m0, m1, m1], u0: u0 - s0, v0: a0 * dr }); } cloth.quad(at(u1, ry - dr - 0.28, o1 + 0.06), at(u0, ry - dr - 0.28, o0 + 0.06), at(u0, ry - dr, o0 + 0.05), at(u1, ry - dr, o1 + 0.05), { col: CREAM, w: [-0.56, -0.56, -0.5, -0.5], u0: u0 - s0 }); } }
+    if (i % 4 === 2) for (let k = 0; k < 1; k++) { const a = s0 + (k + 0.1) * len / 2, b = s0 + (k + 0.9) * len / 2, c = (i >> 2) % 2 ? SAF : COB, seg = 5; const at = (u, y, o) => P(u, D0 - 0.64 - o, y);
+      for (let j = 0; j < seg; j++) { const u0 = a + (b - a) * j / seg, u1 = a + (b - a) * (j + 1) / seg, o0 = 0, o1 = 0, dr = 2.35; const R4 = 3; for (let v = 0; v < R4; v++) { const a0 = v / R4, a1 = (v + 1) / R4, y0 = ry + 0.06 - (dr + 0.06) * (1 - a0), y1 = ry + 0.06 - (dr + 0.06) * (1 - a1), m0 = -0.5 * (1 - a0), m1 = -0.5 * (1 - a1); cloth.quad(at(u1, y0, o1 * (1 - a0) + 0.05), at(u0, y0, o0 * (1 - a0) + 0.05), at(u0, y1, o0 * (1 - a1) + 0.05), at(u1, y1, o1 * (1 - a1) + 0.05), { col: c, w: [m0, m0, m1, m1], u0: u0 - s0, v0: a0 * dr }); } cloth.quad(at(u1, ry - dr - 0.28, o1 + 0.06), at(u0, ry - dr - 0.28, o0 + 0.06), at(u0, ry - dr, o0 + 0.05), at(u1, ry - dr, o1 + 0.05), { col: GOLD, w: [-0.56, -0.56, -0.5, -0.5], u0: u0 - s0 }); } }
     // auvent des grandes tribunes : charpente de chêne, couverture de cuivre
     const roof = Math.abs(z) < 58 && n > 9; if (roof) {
       const dF = back - 8.6, yB = top + 4.6, yF = top + 6.1, a = P(s0, back + 0.9, yB), b = P(s1, back + 0.9, yB), c = P(s1, dF, yF), d = P(s0, dF, yF);
@@ -89,7 +92,12 @@ export function buildStadium(renderer, scene, tex, q) {
     // escalier extérieur qui s'enroule jusqu'à la galerie
     const ns = 74; let l = null; for (let i = 0; i < ns; i++) { const t = i / (ns - 1), a = 1.2 + t * Math.PI * 2 * 1.9, y = 0.2 + t * (G - 0.3), r = y < 6 ? 5.0 : 4.15; wood.at(Math.cos(a) * r, y, Math.sin(a) * r, -a).box(0, 0, 0, 1.25, 0.1, 0.52, { c: [1.3, 1.2, 1.1] }).pop(); const p = [Math.cos(a) * (r + 0.62), y + 1, Math.sin(a) * (r + 0.62)]; if (i % 3 === 0) { oak.beam([p[0], y - 0.25, p[2]], p, 0.09); if (l) { oak.beam(l, p, 0.09); oak.beam([l[0], l[1] - 1.2, l[2]], [p[0], p[1] - 1.2, p[2]], 0.12, 0.24); } l = p; } }
     // toit de cuivre patiné débordant
-    copper.lathe([[6.3, G + 3.0], [6.2, G + 3.15], [4.3, G + 4.3], [2.4, G + 6.1], [1.0, G + 8.3], [0.25, G + 9.8]], 8, { facet: true, a0: Math.PI / 8 }); octa(wood, 6.2, 3, G + 3.02, G + 3.3, { c: [0.5, 0.48, 0.46] }); wood.lathe([[0.01, G + 3.3], [6.2, G + 3.0]], 8, { facet: true, a0: Math.PI / 8, c: [0.42, 0.4, 0.38] });
+    // toit de toile peinte, tendu sur huit arêtes, bordé d'un lambrequin
+    const tc = sz > 0 ? (sx > 0 ? CREAM : COB) : sx > 0 ? SAF : col('#7d2f25'), prof = [[6.2, 3.1], [5.1, 3.75], [4.0, 4.65], [3.0, 5.8], [2.1, 7.1], [1.3, 8.4], [0.7, 9.4], [0.2, 10]]; cloth.rm = [0.85, 0];
+    for (let i = 0; i < 8; i++) { for (let j = 0; j < 7; j++) for (let m = 0; m < 4; m++) { const q = (r, y, t) => { const a = V(r, i, G + y), b = V(r, i + 1, G + y), sag = 0.32 * Math.sin(t * Math.PI) * Math.sin((r / 6.2) * Math.PI) * 0.6; return [a[0] + (b[0] - a[0]) * t, a[1] - sag, a[2] + (b[2] - a[2]) * t]; }, [r0, y0] = prof[j], [r1, y1] = prof[j + 1], e = m === 0 || m === 3 ? 0.86 : 1.04; cloth.quad(q(r0, y0, (m + 1) / 4), q(r0, y0, m / 4), q(r1, y1, m / 4), q(r1, y1, (m + 1) / 4), { col: tc.map((x) => x * e), w: [0, 0, 0, 0], u0: m * 0.7, v0: y0 }); }
+      oak.beam(V(6.15, i, G + 3.12), V(4.0, i, G + 4.72), 0.09); oak.beam(V(4.0, i, G + 4.72), V(2.1, i, G + 7.16), 0.08); oak.beam(V(2.1, i, G + 7.16), V(0.3, i, G + 9.9), 0.07);
+      for (let m = 0; m < 5; m++) { const a = V(6.24, i + m / 5, G + 3.14), b = V(6.24, i + (m + 1) / 5, G + 3.14), c = V(6.24, i + (m + 0.5) / 5, G + 2.2), al = V(6.24, i + m / 5, G + 2.62), bl = V(6.24, i + (m + 1) / 5, G + 2.62); cloth.quad(b, a, al, bl, { col: m % 2 ? CREAM : tc, w: [0, 0, 0.12, 0.12] }); cloth.quad(bl, al, c, c, { col: m % 2 ? CREAM : tc, w: [0.12, 0.12, 0.2, 0.2] }); } }
+    hang(cloth, -1.25, 4.62, G - 0.9, 2.5, 9.5, sz > 0 ? COB : SAF); octa(wood, 6.2, 3, G + 3.02, G + 3.3, { c: [0.5, 0.48, 0.46] }); wood.lathe([[0.01, G + 3.3], [6.2, G + 3.0]], 8, { facet: true, a0: Math.PI / 8, c: [0.42, 0.4, 0.38] });
     metal.ball(0, G + 10.1, 0, 0.42, 0.42, 0.42, 10, 6); metal.cyl([0, G + 9.6, 0], [0, G + 14.2, 0], 0.09, 0.06, 6); socks.push([x, G + 13.9, z]); gs.forEach((g) => g.pop());
   }
 
@@ -153,6 +161,12 @@ export function buildStadium(renderer, scene, tex, q) {
     setScore(a, b, animate = true) { panels[0].set(a, animate); panels[1].set(b, animate); if (animate) swing = 1; },
     ripple(side, x, y) { const u = nets[side].material.uniforms; u.hit.value.set(x, y, 1); },
     update(dt) { const t = T.value; swing = Math.max(0, swing - dt / 6); bell.rotation.z = Math.sin(t * 4.4) * 0.62 * swing; panels.forEach((p) => p.update(dt)); nets.forEach((n) => { n.material.uniforms.hit.value.z *= Math.exp(-dt * 1.6); }); windsocks.forEach((s) => s(t)); crowd.update(dt); } };
+}
+
+// longue bannière à pointe, liseré doré, face à +z
+function hang(g, x, z, y, w, h, c) {
+  const n = 9, b = 0.2, row = (t) => y - h * 0.86 * t; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, W = [0.45 * t1, 0.45 * t1, 0.45 * t0, 0.45 * t0]; for (const [a, d, k] of [[0, b, GOLD], [b, w / 2, c], [w / 2, w - b, c], [w - b, w, GOLD]]) g.quad([x + a, row(t1), z], [x + d, row(t1), z], [x + d, row(t0), z], [x + a, row(t0), z], { col: k, w: W, u0: a, v0: t0 * h }); }
+  const m = [x + w / 2, y - h, z], e = row(1), q = [0.45, 0.45, 0.45, 0.45]; g.quad([x + b, e, z], m, [x + w - b, e, z], [x + b, e, z], { col: c, w: q }); g.quad([x, e, z], [m[0], m[1] - 0.25, z], m, [x + b, e, z], { col: GOLD, w: q }); g.quad(m, [m[0], m[1] - 0.25, z], [x + w, e, z], [x + w - b, e, z], { col: GOLD, w: q });
 }
 
 function flag(g, p, c, k = 1) { const n = 7, w = 0.62 * k, h = 1.15 * k; for (let i = 0; i < n; i++) { const f = (j) => [p[0] + j * w * 0.57, p[1] - 0.1 - j * 0.06, p[2] + j * w * 0.39 + Math.sin(j * 1.4) * 0.12], a = f(i), b = f(i + 1), t0 = h * (1 - i / n * 0.7), t1 = h * (1 - (i + 1) / n * 0.7); g.quad([a[0], a[1] - t0, a[2]], [b[0], b[1] - t1, b[2]], b, a, { col: c, w: [i / n, (i + 1) / n, (i + 1) / n, i / n], u0: i * w }); } }
